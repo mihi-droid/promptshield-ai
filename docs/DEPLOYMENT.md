@@ -59,3 +59,16 @@ and sign in to Render. The repository's Blueprint selects the Free web service
 plan and allows requests from the Firebase Hosting origin. Once the service
 is live, open its assigned HTTPS URL at `/health` before connecting Firebase
 Hosting to it. Free web services may sleep after inactivity.
+
+For this project's live Render service, build and deploy the connected frontend
+from the repository root:
+
+```sh
+npm --prefix frontend ci
+VITE_API_ENABLED=true VITE_API_BASE_URL=https://promptshield-api-pz59.onrender.com npm --prefix frontend run build
+firebase deploy --config firebase.spark.json --only hosting --project promptshield-ai-9cf2b
+```
+
+The Spark content security policy allows this exact API origin. The frontend
+waits up to one minute for an external health request to accommodate a cold
+start. Verify that the public Firebase page shows **API online**.

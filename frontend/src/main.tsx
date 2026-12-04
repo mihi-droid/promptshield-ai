@@ -16,6 +16,9 @@ const categories = [
 
 const apiEnabled = import.meta.env.VITE_API_ENABLED !== 'false'
 
+const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
+const healthTimeout = apiBaseUrl ? 60_000 : 5_000
+
 function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem('promptshield-theme') === 'light' ? 'light' : 'dark')
   const [health, setHealth] = useState(apiEnabled ? 'Checking API…' : 'API not deployed')
@@ -27,8 +30,7 @@ function App() {
   async function checkHealth(signal: AbortSignal) {
     setHealth('Checking API…')
     try {
-      const base = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
-      const response = await fetch(base + '/health', { signal, cache: 'no-store' })
+      const response = await fetch(apiBaseUrl + '/health', { signal, cache: 'no-store' })
       if (!response.ok) throw new Error('Health request failed')
       const result: unknown = await response.json()
       if (typeof result !== 'object' || result === null || !('status' in result) ||
@@ -43,7 +45,7 @@ function App() {
   }
 
   useEffect(() => {
-    if (apiEnabled) void checkHealth(AbortSignal.timeout(5000))
+    if (apiEnabled) void checkHealth(AbortSignal.timeout(healthTimeout))
   }, [])
 
   return (
@@ -83,7 +85,7 @@ function App() {
               </div>
               <div className="pipeline-footer">
                 <span role="status"><Activity size={15}/> {health}</span>
-                {apiEnabled && <button onClick={() => void checkHealth(AbortSignal.timeout(5000))}>Recheck</button>}
+                {apiEnabled && <button onClick={() => void checkHealth(AbortSignal.timeout(healthTimeout))}>Recheck</button>}
               </div>
             </figure>
           </div>
