@@ -1,0 +1,18 @@
+{
+  "hosting": {
+    "public": "frontend/dist",
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "headers": [
+      {"source": "**", "headers": [
+        {"key": "X-Content-Type-Options", "value": "nosniff"},
+        {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"},
+        {"key": "Content-Security-Policy", "value": "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"}
+      ]}
+    ],
+    "rewrites": [
+      {"source": "/health", "run": {"serviceId": "promptshield-api", "region": "asia-south1"}},
+      {"source": "**", "destination": "/index.html"}
+    ]
+  },
+  "firestore": {"rules": "firebase/firestore.rules", "indexes": "firebase/firestore.indexes.json"}
+}
