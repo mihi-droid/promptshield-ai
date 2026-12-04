@@ -51,3 +51,11 @@ afterwards with `Remove-Item Env:VITE_API_ENABLED`. A later external API deploym
 requires setting `VITE_API_BASE_URL`, enabling health checks in the build,
 allowlisting the Hosting origin in the API's CORS configuration, and adding the
 specific API origin to the Hosting content security policy.
+
+## Free FastAPI service on Render
+
+Open the [Render deployment page](https://render.com/deploy?repo=https://github.com/mihi-droid/promptshield-ai)
+and sign in to Render. The repository's Blueprint selects the Free web service
+plan and allows requests from the Firebase Hosting origin. Once the service
+is live, open its assigned HTTPS URL at `/health` before connecting Firebase
+Hosting to it. Free web services may sleep after inactivity.
