@@ -105,3 +105,20 @@ h2 { font-size: clamp(29px, 3.4vw, 43px); font-weight: 720; letter-spacing: -.04
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; }
 }
+
+.scanner-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; }
+.scanner-grid textarea {
+  display: block; width: 100%; margin-block: 10px 14px; padding: 12px;
+  resize: vertical; background: var(--bg); color: var(--text);
+  border: 1px solid var(--line); border-radius: 7px;
+}
+.scanner-grid textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.scan-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.scan-actions span { margin-left: auto; color: var(--muted); font-size: 12px; }
+.scan-actions button:disabled { cursor: default; opacity: .55; }
+.scan-feedback, .scan-result details, .scan-result h4 { margin-top: 12px; }
+.scan-result h3 { margin-top: 0; }
+.scan-result .scan-risk { color: var(--accent); margin-bottom: 8px; }
+.scan-result ul { list-style: disc; padding-left: 20px; color: var(--muted); font-size: 14px; }
+.scan-result li { margin-top: 5px; }
+@media (max-width: 800px) { .scanner-grid { grid-template-columns: 1fr; } }

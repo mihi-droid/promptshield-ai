@@ -9,3 +9,5 @@ __pycache__/
 !.env.production.example
 .firebase/
 firebase-debug.log
+
+backend/artifacts/

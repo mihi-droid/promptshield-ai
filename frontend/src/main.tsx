@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Activity, ArrowDown, ArrowRight, Braces, FileSearch, Fingerprint, GitBranch, Layers3, Moon, Shield, Sun, Terminal, Workflow } from 'lucide-react'
+import { Scanner } from './Scanner'
 import './style.css'
 
 const features = [
   { icon: FileSearch, title: 'Layered detection', description: 'Combine rule matches, language features, and classifier confidence to assess suspicious instructions.' },
   { icon: Fingerprint, title: 'Explainable risk', description: 'Trace each risk assessment back to the indicators that contributed to it and review suggested mitigations.' },
-  { icon: Layers3, title: 'Document analysis', description: 'Inspect untrusted text for embedded instructions and surface the relevant passages for analyst review.' },
+  { icon: Layers3, title: 'Planned document analysis', description: 'Inspect untrusted text for embedded instructions and surface the relevant passages for analyst review.' },
 ]
 
 const categories = [
@@ -70,14 +71,14 @@ function App() {
               <h1>Secure Intelligence.<br/><span>Defend Every Prompt.</span></h1>
               <p className="intro">PromptShield AI is designed to help analysts detect prompt injection, understand what triggered each finding, and review untrusted input before it reaches a language model.</p>
               <div className="actions">
-                <a className="button primary" href="#capabilities">Explore capabilities <ArrowRight size={17}/></a>
+                <a className="button primary" href={apiEnabled ? "#scanner" : "#capabilities"}>{apiEnabled ? "Open scanner" : "Explore capabilities"} <ArrowRight size={17}/></a>
                 <a className="button secondary" href="#methodology">How it works <ArrowDown size={16}/></a>
               </div>
             </div>
-            <figure className="pipeline" aria-label="Planned detection pipeline">
-              <figcaption><Terminal size={16}/> Detection pipeline <span>PLANNED</span></figcaption>
+            <figure className="pipeline" aria-label="Detection pipeline">
+              <figcaption><Terminal size={16}/> Detection pipeline {!apiEnabled && <span>PLANNED</span>}</figcaption>
               <div className="pipeline-body">
-                <div className="pipeline-node"><Braces size={19}/><div><strong>Untrusted input</strong><small>Prompt or extracted document text</small></div></div>
+                <div className="pipeline-node"><Braces size={19}/><div><strong>Untrusted input</strong><small>Prompt text</small></div></div>
                 <div className="connector" />
                 <div className="pipeline-node focus"><Workflow size={19}/><div><strong>Detection engine</strong><small>Pattern matching · NLP · ML</small></div></div>
                 <div className="connector" />
@@ -91,8 +92,10 @@ function App() {
           </div>
         </section>
 
+        {apiEnabled && <Scanner apiBaseUrl={apiBaseUrl} timeout={healthTimeout} />}
+
         <section className="wrap section" id="capabilities">
-          <p className="eyebrow">PLANNED CAPABILITIES</p>
+          <p className="eyebrow">CAPABILITIES</p>
           <h2>From input to evidence</h2>
           <div className="cards">
             {features.map(({ icon: Icon, title, description }) => <article className="card" key={title}>
@@ -107,7 +110,7 @@ function App() {
             <div>
               <p className="eyebrow">SECURITY METHODOLOGY</p>
               <h2>Keep instructions and data separate</h2>
-              <p className="section-copy">The planned scanner treats prompts and document text as untrusted data. Suspicious indicators support analyst review. Incident confirmation requires additional evidence.</p>
+              <p className="section-copy">The scanner treats prompt text as untrusted data. Suspicious indicators support analyst review. Incident confirmation requires additional evidence.</p>
             </div>
             <ol className="steps">
               <li><strong>Normalize and isolate input</strong><span>Preserve the original content and establish clear boundaries around untrusted text.</span></li>

@@ -44,3 +44,15 @@ See [architecture](docs/ARCHITECTURE.md), [API](docs/API.md), and [deployment](d
 5. Scanner modules, reports, threat intelligence, and administration.
 6. Security hardening and integration tests.
 7. Final deployment and verification.
+
+## Prompt scanner
+
+Use **Open scanner** on the landing page to submit nonconfidential text. The
+API combines normalized rule matching and a small synthetic TF-IDF classifier
+to produce an explainable risk score. The public scanner does not save prompts
+and its results are advisory. Document uploads, authenticated scan history,
+and administrator tools are planned.
+
+Run `python -m training.evaluate` inside `backend/` to reproduce the synthetic
+evaluation and save the model locally. The evaluation is a development
+baseline and does not estimate performance on real attacks.

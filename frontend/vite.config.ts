@@ -5,6 +5,9 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    proxy: { '/health': 'http://127.0.0.1:8009' },
+    proxy: {
+      '/health': 'http://127.0.0.1:8009',
+      '/api': 'http://127.0.0.1:8009',
+    },
   },
 })
