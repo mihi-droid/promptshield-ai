@@ -13,6 +13,7 @@ export function Account({ session, revision }: { session: Session | null; revisi
   const [register, setRegister] = useState(false)
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
+  const [confirmationEmail, setConfirmationEmail] = useState('')
   const [rows, setRows] = useState<HistoryRow[] | null>(null)
 
   useEffect(() => {
@@ -41,14 +42,48 @@ export function Account({ session, revision }: { session: Session | null; revisi
         const { data, error } = await supabase.auth.signUp({
           email, password, options: { emailRedirectTo: window.location.origin },
         })
-        setMessage(error ? 'Could not create the account. Check your details and try again.'
-          : data.session ? 'Signed in.' : 'Check your email for a confirmation link.')
+        if (error) {
+          setMessage(error.code === 'email_address_not_authorized'
+            ? 'This project can send confirmation emails only to its Supabase team members.'
+            : 'Could not create the account. Check your details and try again.')
+        } else if (!data.session) {
+          setConfirmationEmail(email)
+          setMessage('Check your inbox and spam folder for a confirmation link.')
+        }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password })
-        if (error) setMessage('Sign-in failed. Check your email, password, and email confirmation.')
+        if (error?.code === 'email_not_confirmed') {
+          setConfirmationEmail(email)
+          setMessage('Confirm your email before signing in. You can request a new link below.')
+        } else if (error) {
+          setMessage('Sign-in failed. Check your email and password.')
+        }
       }
     } catch {
       setMessage('Sign-in is temporarily unavailable.')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  async function resend() {
+    if (!supabase || !confirmationEmail || pending) return
+    setPending(true)
+    setMessage('')
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup', email: confirmationEmail,
+        options: { emailRedirectTo: window.location.origin },
+      })
+      if (error?.code === 'email_address_not_authorized') {
+        setMessage('This project can send confirmation emails only to its Supabase team members.')
+      } else if (error?.status === 429) {
+        setMessage('Please wait before requesting another confirmation email.')
+      } else {
+        setMessage(error ? 'Could not resend the confirmation email.' : 'Check your inbox and spam folder for the new confirmation link.')
+      }
+    } catch {
+      setMessage('Email confirmation is temporarily unavailable.')
     } finally {
       setPending(false)
     }
@@ -92,6 +127,8 @@ export function Account({ session, revision }: { session: Session | null; revisi
           </button>
         </div>
       </form>}
+      {!session && confirmationEmail && <button className="button secondary scan-save"
+        disabled={pending} onClick={() => void resend()}>Resend confirmation email</button>}
       {message && <p className="scan-feedback" role="status">{message}</p>}
     </section>
   )
