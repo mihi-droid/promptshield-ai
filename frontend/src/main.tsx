@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Activity, ArrowDown, ArrowRight, Braces, FileSearch, Fingerprint, GitBranch, Layers3, Moon, Shield, Sun, Terminal, Workflow } from 'lucide-react'
+import type { Session } from '@supabase/supabase-js'
+import { Account } from './Account'
+import { supabase } from './supabase'
 import { Scanner } from './Scanner'
 import './style.css'
 
@@ -21,6 +24,13 @@ const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 const healthTimeout = apiBaseUrl ? 60_000 : 5_000
 
 function App() {
+  const [session, setSession] = useState<Session | null>(null)
+  const [historyRevision, setHistoryRevision] = useState(0)
+  useEffect(() => {
+    const listener = supabase?.auth.onAuthStateChange((_event, value) => setSession(value))
+    return () => listener?.data.subscription.unsubscribe()
+  }, [])
+
   const [theme, setTheme] = useState(() => localStorage.getItem('promptshield-theme') === 'light' ? 'light' : 'dark')
   const [health, setHealth] = useState(apiEnabled ? 'Checking API…' : 'API not deployed')
   useEffect(() => {
@@ -56,7 +66,7 @@ function App() {
         <div className="wrap nav">
           <a className="brand" href="#top"><img src="/shield.svg" alt="" />PromptShield <span>AI</span></a>
           <nav aria-label="Main navigation">
-            <a href="#capabilities">Capabilities</a><a href="#methodology">Methodology</a><a href="#coverage">Threat coverage</a>
+            <a href="#capabilities">Capabilities</a><a href="#methodology">Methodology</a><a href="#coverage">Threat coverage</a>{supabase && <a href="#account">{session ? "History" : "Sign in"}</a>}
           </nav>
           <button className="theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>
             {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
@@ -92,7 +102,9 @@ function App() {
           </div>
         </section>
 
-        {apiEnabled && <Scanner apiBaseUrl={apiBaseUrl} timeout={healthTimeout} />}
+        {apiEnabled && <Scanner key={session?.user.id ?? "guest"} apiBaseUrl={apiBaseUrl} timeout={healthTimeout}
+          canSave={Boolean(session)} onSave={() => setHistoryRevision(value => value + 1)} />}
+        {supabase && <Account key={session?.user.id ?? "guest"} session={session} revision={historyRevision} />}
 
         <section className="wrap section" id="capabilities">
           <p className="eyebrow">CAPABILITIES</p>

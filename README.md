@@ -56,3 +56,6 @@ and administrator tools are planned.
 Run `python -m training.evaluate` inside `backend/` to reproduce the synthetic
 evaluation and save the model locally. The evaluation is a development
 baseline and does not estimate performance on real attacks.
+
+[Cloudflare Pages and Supabase setup](docs/SUPABASE_CLOUDFLARE.md) covers
+frontend hosting, account configuration, and private scan history.

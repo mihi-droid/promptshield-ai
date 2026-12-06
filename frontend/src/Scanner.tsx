@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { ScanLine } from 'lucide-react'
+import { supabase } from './supabase'
 
 interface ScanResult {
+  scan_id: string
   risk_score: number
   risk_level: 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL'
   is_suspicious: boolean
@@ -10,17 +12,42 @@ interface ScanResult {
   recommendations: string[]
 }
 
-export function Scanner({ apiBaseUrl, timeout }: { apiBaseUrl: string; timeout: number }) {
+export function Scanner({ apiBaseUrl, timeout, canSave, onSave }: {
+  apiBaseUrl: string; timeout: number; canSave: boolean; onSave: () => void
+}) {
   const [prompt, setPrompt] = useState('')
   const [result, setResult] = useState<ScanResult | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saveMessage, setSaveMessage] = useState('')
+
+  async function save() {
+    if (!result || !supabase || !canSave || saving) return
+    setSaving(true)
+    try {
+      const { error } = await supabase.from('scan_history').insert({
+        scan_id: result.scan_id, risk_score: result.risk_score, risk_level: result.risk_level,
+      })
+      if (!error || error.code === '23505') {
+        setSaveMessage('Saved to your history.')
+        onSave()
+      } else {
+        setSaveMessage('Could not save this scan. Try again.')
+      }
+    } catch {
+      setSaveMessage('Could not save this scan. Try again.')
+    } finally {
+      setSaving(false)
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy || !prompt.trim()) return
     setBusy(true)
     setResult(null)
+    setSaveMessage('')
     setError('')
     try {
       const response = await fetch(apiBaseUrl + '/api/v1/scan', {
@@ -49,16 +76,16 @@ export function Scanner({ apiBaseUrl, timeout }: { apiBaseUrl: string; timeout: 
     <section className="wrap section" id="scanner">
       <p className="eyebrow"><ScanLine size={16}/> PROMPT SCANNER</p>
       <h2>Analyze prompt text</h2>
-      <p className="section-copy">Use sample or nonconfidential text. The API processes the text on Render and does not save scans.</p>
+      <p className="section-copy">Use sample or nonconfidential text. Render analyzes the text. Saving a result stores its score and date without the prompt.</p>
       <div className="scanner-grid">
         <form className="card" onSubmit={submit} aria-busy={busy}>
           <label htmlFor="prompt"><strong>Prompt</strong></label>
-          <textarea id="prompt" required maxLength={8000} rows={7} value={prompt} disabled={busy}
+          <textarea id="prompt" required maxLength={8000} rows={7} value={prompt} disabled={busy || saving}
             onChange={event => { setPrompt(event.target.value); setResult(null); setError('') }}
             placeholder="Paste a prompt to analyze…" />
           <div className="scan-actions">
-            <button className="button primary" disabled={busy || !prompt.trim()}>Analyze prompt</button>
-            <button className="button secondary" type="button" disabled={busy || !prompt}
+            <button className="button primary" disabled={busy || saving || !prompt.trim()}>Analyze prompt</button>
+            <button className="button secondary" type="button" disabled={busy || saving || !prompt}
               onClick={() => { setPrompt(''); setResult(null); setError('') }}>Clear</button>
             <span>{prompt.length.toLocaleString()} / 8,000</span>
           </div>
@@ -73,6 +100,11 @@ export function Scanner({ apiBaseUrl, timeout }: { apiBaseUrl: string; timeout: 
             {result.detected_patterns.length > 0 && <ul>{result.detected_patterns.map(item =>
               <li key={item.id}><strong>{item.category}.</strong> {item.explanation}</li>
             )}</ul>}
+            {canSave && <div className="scan-save">
+              <button type="button" className="button secondary" disabled={saving || saveMessage === 'Saved to your history.'}
+                onClick={() => void save()}>{saving ? 'Saving…' : 'Save to history'}</button>
+              {saveMessage && <p role="status">{saveMessage}</p>}
+            </div>}
             <details><summary>How this score was calculated</summary>
               <ul>{result.explanation.map(item => <li key={item}>{item}</li>)}</ul>
             </details>
