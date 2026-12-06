@@ -102,8 +102,8 @@ function App() {
           </div>
         </section>
 
-        {apiEnabled && <Scanner key={session?.user.id ?? "guest"} apiBaseUrl={apiBaseUrl} timeout={healthTimeout}
-          canSave={Boolean(session)} onSave={() => setHistoryRevision(value => value + 1)} />}
+        {apiEnabled && <Scanner apiBaseUrl={apiBaseUrl} timeout={healthTimeout} userId={session?.user.id}
+          onSave={() => setHistoryRevision(value => value + 1)} />}
         {supabase && <Account key={session?.user.id ?? "guest"} session={session} revision={historyRevision} />}
 
         <section className="wrap section" id="capabilities">

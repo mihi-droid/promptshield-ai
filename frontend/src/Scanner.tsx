@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { ScanLine } from 'lucide-react'
 import { supabase } from './supabase'
 
@@ -12,8 +12,8 @@ interface ScanResult {
   recommendations: string[]
 }
 
-export function Scanner({ apiBaseUrl, timeout, canSave, onSave }: {
-  apiBaseUrl: string; timeout: number; canSave: boolean; onSave: () => void
+export function Scanner({ apiBaseUrl, timeout, userId, onSave }: {
+  apiBaseUrl: string; timeout: number; userId?: string; onSave: () => void
 }) {
   const [prompt, setPrompt] = useState('')
   const [result, setResult] = useState<ScanResult | null>(null)
@@ -22,8 +22,30 @@ export function Scanner({ apiBaseUrl, timeout, canSave, onSave }: {
   const [saving, setSaving] = useState(false)
   const [saveMessage, setSaveMessage] = useState('')
   const activeScan = useRef<AbortController | null>(null)
+  const activeSave = useRef<AbortController | null>(null)
+  const previousUser = useRef(userId)
 
-  useEffect(() => () => activeScan.current?.abort(), [])
+  useEffect(() => () => {
+    activeScan.current?.abort()
+    activeSave.current?.abort()
+  }, [])
+
+  useLayoutEffect(() => {
+    const prior = previousUser.current
+    previousUser.current = userId
+    // Keep a guest draft through sign-in. Clear private state when leaving an account.
+    if (!prior || prior === userId) return
+    activeScan.current?.abort()
+    activeScan.current = null
+    activeSave.current?.abort()
+    activeSave.current = null
+    setPrompt('')
+    setResult(null)
+    setError('')
+    setSaveMessage('')
+    setBusy(false)
+    setSaving(false)
+  }, [userId])
 
   function cancelScan() {
     activeScan.current?.abort()
@@ -40,12 +62,15 @@ export function Scanner({ apiBaseUrl, timeout, canSave, onSave }: {
   }
 
   async function save() {
-    if (!result || !supabase || !canSave || saving) return
+    if (!result || !supabase || !userId || activeSave.current) return
+    const controller = new AbortController()
+    activeSave.current = controller
     setSaving(true)
     try {
       const { error } = await supabase.from('scan_history').insert({
         scan_id: result.scan_id, risk_score: result.risk_score, risk_level: result.risk_level,
-      }).abortSignal(AbortSignal.timeout(10_000))
+      }).abortSignal(AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]))
+      if (activeSave.current !== controller) return
       if (!error || error.code === '23505') {
         setSaveMessage('Saved to your history.')
         onSave()
@@ -53,9 +78,12 @@ export function Scanner({ apiBaseUrl, timeout, canSave, onSave }: {
         setSaveMessage('Could not save this scan. Try again.')
       }
     } catch {
-      setSaveMessage('Could not save this scan. Try again.')
+      if (activeSave.current === controller) setSaveMessage('Could not save this scan. Try again.')
     } finally {
-      setSaving(false)
+      if (activeSave.current === controller) {
+        activeSave.current = null
+        setSaving(false)
+      }
     }
   }
 
@@ -125,7 +153,7 @@ export function Scanner({ apiBaseUrl, timeout, canSave, onSave }: {
             {result.detected_patterns.length > 0 && <ul>{result.detected_patterns.map(item =>
               <li key={item.id}><strong>{item.category}.</strong> {item.explanation}</li>
             )}</ul>}
-            {canSave && <div className="scan-save">
+            {userId && <div className="scan-save">
               <button type="button" className="button secondary" disabled={saving || saveMessage === 'Saved to your history.'}
                 onClick={() => void save()}>{saving ? 'Saving…' : 'Save to history'}</button>
               {saveMessage && <p role="status">{saveMessage}</p>}
