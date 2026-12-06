@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { supabase } from './supabase'
+import { isGoogleEnabled, supabase } from './supabase'
 
 interface HistoryRow {
   scan_id: string
@@ -15,6 +15,33 @@ export function Account({ session, revision }: { session: Session | null; revisi
   const [message, setMessage] = useState('')
   const [confirmationEmail, setConfirmationEmail] = useState('')
   const [rows, setRows] = useState<HistoryRow[] | null>(null)
+  const [googleEnabled, setGoogleEnabled] = useState(false)
+
+  useEffect(() => {
+    if (session) return
+    const controller = new AbortController()
+    void isGoogleEnabled(controller.signal)
+      .then(enabled => { if (!controller.signal.aborted) setGoogleEnabled(enabled) })
+      .catch(() => { if (!controller.signal.aborted) setGoogleEnabled(false) })
+    return () => controller.abort()
+  }, [session])
+
+  async function continueWithGoogle() {
+    if (!supabase || !googleEnabled || pending) return
+    setPending(true)
+    setMessage('')
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: window.location.origin },
+      })
+      if (error) setMessage('Could not start Google sign-in. Try again.')
+    } catch {
+      setMessage('Google sign-in is temporarily unavailable.')
+    } finally {
+      setPending(false)
+    }
+  }
 
   useEffect(() => {
     if (!session || !supabase) return
@@ -126,6 +153,8 @@ export function Account({ session, revision }: { session: Session | null; revisi
             {register ? 'Use existing account' : 'Create an account'}
           </button>
         </div>
+        {googleEnabled && <button className="button secondary scan-save" type="button"
+          disabled={pending} onClick={() => void continueWithGoogle()}>Continue with Google</button>}
       </form>}
       {!session && confirmationEmail && <button className="button secondary scan-save"
         disabled={pending} onClick={() => void resend()}>Resend confirmation email</button>}

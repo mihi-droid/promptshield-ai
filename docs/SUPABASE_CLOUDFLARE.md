@@ -61,3 +61,13 @@ Verify a scan from the Pages site. Then confirm email sign-in, save a result,
 refresh, and verify history. Sign in with a different test account and check
 that the first account's record is absent. Delete the saved result and confirm
 it no longer appears. Retire Firebase Hosting after these checks.
+
+## Google sign-in
+
+Create a **Web application** OAuth client in Google Auth Platform. Add
+`https://lnumkrlcxjheqitlekab.supabase.co/auth/v1/callback` as an authorized
+redirect URI. In Supabase, open **Authentication → Sign In / Providers →
+Google**, enable the provider, and enter the client ID and client secret
+there. Keep the secret in Supabase. The public frontend detects the provider
+automatically and displays **Continue with Google** after it is enabled. An
+OAuth application in Testing mode can only be used by configured test users.
