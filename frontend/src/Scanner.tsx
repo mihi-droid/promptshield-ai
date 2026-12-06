@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ScanLine } from 'lucide-react'
 import { supabase } from './supabase'
 
@@ -21,6 +21,23 @@ export function Scanner({ apiBaseUrl, timeout, canSave, onSave }: {
   const [busy, setBusy] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveMessage, setSaveMessage] = useState('')
+  const activeScan = useRef<AbortController | null>(null)
+
+  useEffect(() => () => activeScan.current?.abort(), [])
+
+  function cancelScan() {
+    activeScan.current?.abort()
+    activeScan.current = null
+    setBusy(false)
+  }
+
+  function editPrompt(value: string) {
+    cancelScan()
+    setPrompt(value)
+    setResult(null)
+    setError('')
+    setSaveMessage('')
+  }
 
   async function save() {
     if (!result || !supabase || !canSave || saving) return
@@ -28,7 +45,7 @@ export function Scanner({ apiBaseUrl, timeout, canSave, onSave }: {
     try {
       const { error } = await supabase.from('scan_history').insert({
         scan_id: result.scan_id, risk_score: result.risk_score, risk_level: result.risk_level,
-      })
+      }).abortSignal(AbortSignal.timeout(10_000))
       if (!error || error.code === '23505') {
         setSaveMessage('Saved to your history.')
         onSave()
@@ -44,7 +61,9 @@ export function Scanner({ apiBaseUrl, timeout, canSave, onSave }: {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy || !prompt.trim()) return
+    if (activeScan.current || saving || !prompt.trim()) return
+    const controller = new AbortController()
+    activeScan.current = controller
     setBusy(true)
     setResult(null)
     setSaveMessage('')
@@ -54,8 +73,9 @@ export function Scanner({ apiBaseUrl, timeout, canSave, onSave }: {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prompt }),
-        signal: AbortSignal.timeout(timeout),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(timeout)]),
       })
+      if (activeScan.current !== controller) return
       if (response.status === 429) {
         setError('The public scan limit has been reached. Try again shortly.')
       } else if (response.status === 422 || response.status === 413) {
@@ -63,12 +83,16 @@ export function Scanner({ apiBaseUrl, timeout, canSave, onSave }: {
       } else if (!response.ok) {
         setError('The scanner is temporarily unavailable. Try again shortly.')
       } else {
-        setResult(await response.json() as ScanResult)
+        const scan: ScanResult = await response.json()
+        if (activeScan.current === controller) setResult(scan)
       }
     } catch {
-      setError('The scanner did not respond. Try again shortly.')
+      if (activeScan.current === controller) setError('The scanner did not respond. Try again shortly.')
     } finally {
-      setBusy(false)
+      if (activeScan.current === controller) {
+        activeScan.current = null
+        setBusy(false)
+      }
     }
   }
 
@@ -80,13 +104,14 @@ export function Scanner({ apiBaseUrl, timeout, canSave, onSave }: {
       <div className="scanner-grid">
         <form className="card" onSubmit={submit} aria-busy={busy}>
           <label htmlFor="prompt"><strong>Prompt</strong></label>
-          <textarea id="prompt" required maxLength={8000} rows={7} value={prompt} disabled={busy || saving}
-            onChange={event => { setPrompt(event.target.value); setResult(null); setError('') }}
+          <textarea id="prompt" required maxLength={8000} rows={7} value={prompt}
+            onChange={event => editPrompt(event.target.value)}
             placeholder="Paste a prompt to analyze…" />
           <div className="scan-actions">
             <button className="button primary" disabled={busy || saving || !prompt.trim()}>Analyze prompt</button>
-            <button className="button secondary" type="button" disabled={busy || saving || !prompt}
-              onClick={() => { setPrompt(''); setResult(null); setError('') }}>Clear</button>
+            <button className="button secondary" type="button" disabled={!prompt}
+              onClick={() => editPrompt('')}>Clear</button>
+            {busy && <button className="button secondary" type="button" onClick={cancelScan}>Cancel scan</button>}
             <span>{prompt.length.toLocaleString()} / 8,000</span>
           </div>
           {busy && <p className="scan-feedback" role="status">Analyzing prompt…</p>}
