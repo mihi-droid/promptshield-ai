@@ -22,7 +22,17 @@ the browser are personal records and are not authoritative audit evidence.
 
 ## Cloudflare Pages
 
-Import `mihi-droid/promptshield-ai` as a Pages project on the Free plan.
+The live project at https://promptshield-ai.pages.dev uses Wrangler Direct
+Upload on the Free plan. After building with the production variables below,
+publish from the repository root using these commands:
+
+```sh
+npx wrangler login --device
+npx wrangler pages deploy frontend/dist --project-name promptshield-ai --branch main
+```
+
+For a separate Git-integrated Pages project, import `mihi-droid/promptshield-ai`
+and use these build settings.
 
 | Setting | Value |
 | --- | --- |
