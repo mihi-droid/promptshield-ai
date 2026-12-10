@@ -2,15 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { ScanLine } from 'lucide-react'
 import { supabase } from './supabase'
 
-interface ScanResult {
-  scan_id: string
-  risk_score: number
-  risk_level: 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL'
-  is_suspicious: boolean
-  detected_patterns: { id: string; category: string; explanation: string }[]
-  explanation: string[]
-  recommendations: string[]
-}
+import type { ScanResult } from './scanResult'
 
 export function Scanner({ apiBaseUrl, timeout, userId, onSave }: {
   apiBaseUrl: string; timeout: number; userId?: string; onSave: () => void

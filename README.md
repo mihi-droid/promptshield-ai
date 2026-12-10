@@ -59,3 +59,18 @@ baseline and does not estimate performance on real attacks.
 
 [Cloudflare Pages and Supabase setup](docs/SUPABASE_CLOUDFLARE.md) covers
 frontend hosting, account configuration, and private scan history.
+
+## Upload scanners
+
+- **Batch:** Upload a UTF-8 TXT file with one prompt per nonempty line, a
+  comma-separated CSV with a `prompt` header, or a JSON array of strings or
+  objects with a `prompt` field. The limit is 256 KiB, 20 entries, and
+  8,000 characters per entry. The results CSV includes entry numbers,
+  risk scores, and indicator categories, without source prompt text.
+- **Documents:** Upload UTF-8 TXT, Markdown, or a text-based PDF. The
+  limit is 2 MiB, 12 PDF pages, and 20 passages. PDF pages without selectable
+  text require OCR outside the app. Flagged passages are highlighted with an
+  explanation of the matched indicators.
+
+Files are parsed in the browser. The existing Render endpoint receives the
+extracted text for scoring. Upload results are excluded from saved history.

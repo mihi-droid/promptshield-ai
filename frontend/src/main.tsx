@@ -5,12 +5,13 @@ import type { Session } from '@supabase/supabase-js'
 import { Account } from './Account'
 import { supabase } from './supabase'
 import { Scanner } from './Scanner'
+import { UploadScanner } from './UploadScanner'
 import './style.css'
 
 const features = [
   { icon: FileSearch, title: 'Layered detection', description: 'Combine rule matches, language features, and classifier confidence to assess suspicious instructions.' },
   { icon: Fingerprint, title: 'Explainable risk', description: 'Trace each risk assessment back to the indicators that contributed to it and review suggested mitigations.' },
-  { icon: Layers3, title: 'Planned document analysis', description: 'Inspect untrusted text for embedded instructions and surface the relevant passages for analyst review.' },
+  { icon: Layers3, title: 'Document analysis', description: 'Inspect untrusted text for embedded instructions and surface the relevant passages for analyst review.' },
 ]
 
 const categories = [
@@ -66,7 +67,7 @@ function App() {
         <div className="wrap nav">
           <a className="brand" href="#top"><img src="/shield.svg" alt="" />PromptShield <span>AI</span></a>
           <nav aria-label="Main navigation">
-            <a href="#capabilities">Capabilities</a><a href="#methodology">Methodology</a><a href="#coverage">Threat coverage</a>{supabase && <a href="#account">{session ? "History" : "Sign in"}</a>}
+            <a href="#capabilities">Capabilities</a>{apiEnabled && <><a href="#batch-scanner">Batch</a><a href="#document-scanner">Documents</a></>}<a href="#methodology">Methodology</a><a href="#coverage">Threat coverage</a>{supabase && <a href="#account">{session ? "History" : "Sign in"}</a>}
           </nav>
           <button className="theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>
             {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
@@ -104,6 +105,10 @@ function App() {
 
         {apiEnabled && <Scanner apiBaseUrl={apiBaseUrl} timeout={healthTimeout} userId={session?.user.id}
           onSave={() => setHistoryRevision(value => value + 1)} />}
+        {apiEnabled && <>
+          <UploadScanner mode="batch" apiBaseUrl={apiBaseUrl} timeout={healthTimeout} />
+          <UploadScanner mode="document" apiBaseUrl={apiBaseUrl} timeout={healthTimeout} />
+        </>}
         {supabase && <Account key={session?.user.id ?? "guest"} session={session} revision={historyRevision} />}
 
         <section className="wrap section" id="capabilities">

@@ -156,3 +156,16 @@ h2 { font-size: clamp(29px, 3.4vw, 43px); font-weight: 720; letter-spacing: -.04
   .dashboard-grid { grid-template-columns: 1fr; }
   .history-list li { flex-wrap: wrap; }
 }
+
+.upload-form { max-width: 760px; display: grid; gap: 10px; }
+.upload-form input[type=file] { display: block; width: 100%; min-width: 0; color: var(--text); }
+.upload-form input::file-selector-button {
+  padding: 8px 12px; margin-right: 10px; border: 1px solid var(--line);
+  border-radius: 7px; background: var(--bg); color: var(--text);
+}
+.upload-results { margin-top: 14px; }
+.upload-list { padding: 0; margin-top: 12px; }
+.upload-list > li { padding-block: 12px; border-top: 1px solid var(--line); }
+.upload-list ul { padding-left: 20px; margin-top: 6px; list-style: disc; }
+.upload-list blockquote { margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.upload-list mark { background: #f5d56b; color: #201706; }
