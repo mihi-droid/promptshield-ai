@@ -5,6 +5,7 @@ import type { Session } from '@supabase/supabase-js'
 import { Account } from './Account'
 import { supabase } from './supabase'
 import { Scanner } from './Scanner'
+import { DetectionReference } from './DetectionReference'
 import { UploadScanner } from './UploadScanner'
 import './style.css'
 
@@ -25,6 +26,7 @@ const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 const healthTimeout = apiBaseUrl ? 60_000 : 5_000
 
 function App() {
+  const [accountLimits, setAccountLimits] = useState(false)
   const [session, setSession] = useState<Session | null>(null)
   const [historyRevision, setHistoryRevision] = useState(0)
   useEffect(() => {
@@ -32,6 +34,21 @@ function App() {
     return () => listener?.data.subscription.unsubscribe()
   }, [])
 
+  useEffect(() => {
+    if (!apiEnabled || !session?.user.id) return
+    const controller = new AbortController()
+    void fetch(apiBaseUrl + '/api/v1/capabilities', {
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(healthTimeout)]), cache: 'no-store',
+    }).then(async response => {
+      if (response.ok && !controller.signal.aborted) {
+        const capabilities: { account_rate_limits?: boolean } = await response.json()
+        if (!controller.signal.aborted) setAccountLimits(capabilities.account_rate_limits === true)
+      }
+    }).catch(() => {})
+    return () => controller.abort()
+  }, [session?.user.id])
+
+  const scanToken = accountLimits ? session?.access_token : undefined
   const [theme, setTheme] = useState(() => localStorage.getItem('promptshield-theme') === 'light' ? 'light' : 'dark')
   const [health, setHealth] = useState(apiEnabled ? 'Checking API…' : 'API not deployed')
   useEffect(() => {
@@ -67,7 +84,7 @@ function App() {
         <div className="wrap nav">
           <a className="brand" href="#top"><img src="/shield.svg" alt="" />PromptShield <span>AI</span></a>
           <nav aria-label="Main navigation">
-            <a href="#capabilities">Capabilities</a>{apiEnabled && <><a href="#batch-scanner">Batch</a><a href="#document-scanner">Documents</a></>}<a href="#methodology">Methodology</a><a href="#coverage">Threat coverage</a>{supabase && <a href="#account">{session ? "History" : "Sign in"}</a>}
+            <a href="#evaluation">Evaluation</a><a href="#threat-library">Threat library</a>{apiEnabled && <><a href="#batch-scanner">Batch</a><a href="#document-scanner">Documents</a></>}<a href="#methodology">Methodology</a><a href="#coverage">Threat coverage</a>{supabase && <a href="#account">{session ? "History" : "Sign in"}</a>}
           </nav>
           <button className="theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>
             {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
@@ -103,13 +120,15 @@ function App() {
           </div>
         </section>
 
-        {apiEnabled && <Scanner apiBaseUrl={apiBaseUrl} timeout={healthTimeout} userId={session?.user.id}
+        {apiEnabled && <Scanner apiBaseUrl={apiBaseUrl} timeout={healthTimeout} userId={session?.user.id} accessToken={scanToken}
           onSave={() => setHistoryRevision(value => value + 1)} />}
         {apiEnabled && <>
-          <UploadScanner mode="batch" apiBaseUrl={apiBaseUrl} timeout={healthTimeout} />
-          <UploadScanner mode="document" apiBaseUrl={apiBaseUrl} timeout={healthTimeout} />
+          <UploadScanner mode="batch" apiBaseUrl={apiBaseUrl} timeout={healthTimeout} accessToken={scanToken} />
+          <UploadScanner mode="document" apiBaseUrl={apiBaseUrl} timeout={healthTimeout} accessToken={scanToken} />
         </>}
         {supabase && <Account key={session?.user.id ?? "guest"} session={session} revision={historyRevision} />}
+
+        <DetectionReference />
 
         <section className="wrap section" id="capabilities">
           <p className="eyebrow">CAPABILITIES</p>

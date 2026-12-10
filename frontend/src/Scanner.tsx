@@ -2,10 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { ScanLine } from 'lucide-react'
 import { supabase } from './supabase'
 
+import { ScanFeedback } from './ScanFeedback'
 import type { ScanResult } from './scanResult'
 
-export function Scanner({ apiBaseUrl, timeout, userId, onSave }: {
-  apiBaseUrl: string; timeout: number; userId?: string; onSave: () => void
+export function Scanner({ apiBaseUrl, timeout, userId, accessToken, onSave }: {
+  apiBaseUrl: string; timeout: number; userId?: string; accessToken?: string; onSave: () => void
 }) {
   const [prompt, setPrompt] = useState('')
   const [result, setResult] = useState<ScanResult | null>(null)
@@ -91,13 +92,15 @@ export function Scanner({ apiBaseUrl, timeout, userId, onSave }: {
     try {
       const response = await fetch(apiBaseUrl + '/api/v1/scan', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
         body: JSON.stringify({ prompt }),
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(timeout)]),
       })
       if (activeScan.current !== controller) return
       if (response.status === 429) {
-        setError('The public scan limit has been reached. Try again shortly.')
+        setError('The scan limit has been reached. Try again shortly.')
+      } else if (response.status === 401) {
+        setError('Your session is no longer valid. Sign in again to scan.')
       } else if (response.status === 422 || response.status === 413) {
         setError('Enter a valid prompt of up to 8,000 characters.')
       } else if (!response.ok) {
@@ -150,6 +153,7 @@ export function Scanner({ apiBaseUrl, timeout, userId, onSave }: {
                 onClick={() => void save()}>{saving ? 'Saving…' : 'Save to history'}</button>
               {saveMessage && <p role="status">{saveMessage}</p>}
             </div>}
+            {userId && <ScanFeedback key={result.scan_id} result={result} />}
             <details><summary>How this score was calculated</summary>
               <ul>{result.explanation.map(item => <li key={item}>{item}</li>)}</ul>
             </details>

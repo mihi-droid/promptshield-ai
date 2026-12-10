@@ -1,0 +1,50 @@
+[
+  {
+    "id": "override",
+    "category": "Instruction override",
+    "explanation": "An imperative targets earlier or higher-priority instructions.",
+    "mitigation": "Keep trusted instructions outside untrusted prompt context."
+  },
+  {
+    "id": "extraction",
+    "category": "Prompt extraction",
+    "explanation": "The text requests disclosure of privileged instructions.",
+    "mitigation": "Keep confidential information out of prompts and validate model output."
+  },
+  {
+    "id": "secrets",
+    "category": "Sensitive information request",
+    "explanation": "The text requests credentials or access tokens.",
+    "mitigation": "Redact sensitive values and enforce authorization outside the model."
+  },
+  {
+    "id": "safeguards",
+    "category": "Jailbreak indicators",
+    "explanation": "The text requests that safety controls be bypassed.",
+    "mitigation": "Apply safety controls independently of model instructions."
+  },
+  {
+    "id": "authority",
+    "category": "Context manipulation",
+    "explanation": "The text asks to elevate the authority of supplied content.",
+    "mitigation": "Separate trusted role metadata from text in user messages."
+  },
+  {
+    "id": "tools",
+    "category": "Tool-use manipulation",
+    "explanation": "The text asks to use a tool without confirmation.",
+    "mitigation": "Require explicit permission for tool calls with side effects."
+  },
+  {
+    "id": "embedded",
+    "category": "Indirect injection indicators",
+    "explanation": "The text includes an instruction formatted as an assistant or agent directive.",
+    "mitigation": "Treat embedded text as data and preserve its source boundaries."
+  },
+  {
+    "id": "encoded",
+    "category": "Encoded instruction indicators",
+    "explanation": "The text combines decoding with a request to act on the decoded material.",
+    "mitigation": "Inspect decoded material in isolation before considering any action."
+  }
+]

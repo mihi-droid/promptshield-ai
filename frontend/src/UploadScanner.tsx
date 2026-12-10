@@ -22,8 +22,8 @@ function downloadCsv(outcomes: Outcome[]) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function UploadScanner({ mode, apiBaseUrl, timeout }: {
-  mode: UploadMode; apiBaseUrl: string; timeout: number
+export function UploadScanner({ mode, apiBaseUrl, timeout, accessToken }: {
+  mode: UploadMode; apiBaseUrl: string; timeout: number; accessToken?: string
 }) {
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
@@ -66,7 +66,7 @@ export function UploadScanner({ mode, apiBaseUrl, timeout }: {
         try {
           const response = await fetch(apiBaseUrl + '/api/v1/scan', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
             body: JSON.stringify({ prompt: unit.text }),
             signal: AbortSignal.any([controller.signal, AbortSignal.timeout(timeout)]),
           })
@@ -75,6 +75,9 @@ export function UploadScanner({ mode, apiBaseUrl, timeout }: {
             if (!controller.signal.aborted) results.push({ unit, result })
           } else if (response.status === 429) {
             stopReason = 'Scan limit reached. Try again in a minute.'
+            results.push({ unit, error: stopReason })
+          } else if (response.status === 401) {
+            stopReason = 'Your session is no longer valid. Sign in again to scan.'
             results.push({ unit, error: stopReason })
           } else if (response.status === 422 || response.status === 413) {
             results.push({ unit, error: 'The scanner rejected this text.' })

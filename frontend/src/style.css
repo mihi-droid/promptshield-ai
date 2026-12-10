@@ -169,3 +169,18 @@ h2 { font-size: clamp(29px, 3.4vw, 43px); font-weight: 720; letter-spacing: -.04
 .upload-list ul { padding-left: 20px; margin-top: 6px; list-style: disc; }
 .upload-list blockquote { margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .upload-list mark { background: #f5d56b; color: #201706; }
+
+.evaluation-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.evaluation-matrix { margin-top: 16px; overflow-x: auto; }
+.evaluation-matrix table { width: 100%; border-collapse: collapse; text-align: left; }
+.evaluation-matrix caption { text-align: left; font-weight: 700; padding-bottom: 10px; }
+.evaluation-matrix td, .evaluation-matrix th { padding: 9px; border-top: 1px solid var(--line); }
+.threat-grid h3 { margin-top: 0; }
+.threat-grid p + p { margin-top: 10px; }
+@media (max-width: 950px) {
+  .nav { flex-wrap: wrap; gap: 12px; padding-block: 12px; }
+  nav { order: 3; width: 100%; gap: 16px; flex-wrap: wrap; }
+}
+@media (max-width: 460px) {
+  .evaluation-grid { grid-template-columns: 1fr; }
+}

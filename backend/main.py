@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from starlette.concurrency import run_in_threadpool
 
+from app import account_auth
 from app.detector.ml_classifier import MODEL_VERSION, load_model
 from app.detector.risk_scoring import RiskLevel, score
 from app.detector.rule_engine import find_indicators, normalize
@@ -24,7 +25,7 @@ if origins:
         CORSMiddleware,
         allow_origins=origins,
         allow_methods=["GET", "POST"],
-        allow_headers=["Accept", "Content-Type"],
+        allow_headers=["Accept", "Authorization", "Content-Type"],
     )
 
 
@@ -78,6 +79,26 @@ cached_model = lru_cache(maxsize=1)(load_model)
 scan_times: deque[float] = deque()
 MAX_BODY_BYTES = 96_128
 MAX_SCANS_PER_MINUTE = 60
+MAX_ACCOUNT_SCANS_PER_MINUTE = 24
+account_scan_times: dict[str, deque[float]] = {}
+
+
+@app.get("/api/v1/capabilities", tags=["Operations"])
+def capabilities() -> dict[str, bool]:
+    return {"account_rate_limits": account_auth.configured}
+
+
+def consume_account_budget(account_id: str) -> None:
+    now = monotonic()
+    for key, times in tuple(account_scan_times.items()):
+        while times and now - times[0] >= 60:
+            times.popleft()
+        if not times:
+            del account_scan_times[key]
+    times = account_scan_times.setdefault(account_id, deque())
+    if len(times) >= MAX_ACCOUNT_SCANS_PER_MINUTE:
+        raise HTTPException(429, "Account scan limit reached.", headers={"Retry-After": "60"})
+    times.append(now)
 
 
 def analyze(prompt: str) -> ScanResult:
@@ -125,4 +146,8 @@ async def scan(request: Request) -> ScanResult:
         payload = ScanInput.model_validate_json(body)
     except ValidationError:
         raise HTTPException(422, "Provide a nonempty prompt of at most 8,000 characters.") from None
+    authorization = request.headers.get("authorization")
+    if authorization is not None:
+        account_id = await run_in_threadpool(account_auth.verify_account, authorization)
+        consume_account_budget(account_id)
     return await run_in_threadpool(analyze, payload.prompt)

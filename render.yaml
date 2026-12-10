@@ -11,4 +11,8 @@ services:
       - key: PYTHON_VERSION
         value: "3.12.12"
       - key: CORS_ORIGINS
-        value: https://promptshield-ai-9cf2b.web.app,https://promptshield-ai.pages.dev
+        value: https://promptshield-ai.pages.dev
+      - key: SUPABASE_URL
+        value: https://lnumkrlcxjheqitlekab.supabase.co
+      - key: SUPABASE_PUBLISHABLE_KEY
+        value: sb_publishable_oj-8fPuKNI1Hk0GEDTijnA_6hbwQ7Ko
