@@ -137,3 +137,22 @@ h2 { font-size: clamp(29px, 3.4vw, 43px); font-weight: 720; letter-spacing: -.04
   padding: 12px 0; border-top: 1px solid var(--line);
 }
 .scan-save { margin-top: 12px; }
+
+.scan-dashboard, .saved-scans { margin-top: 24px; }
+.dashboard-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.dashboard-total { display: block; margin-block: 4px 12px; font-size: 2.25rem; line-height: 1; }
+.risk-bars { display: grid; gap: 8px; margin-top: 10px; padding: 0; }
+.risk-bars li { display: grid; grid-template-columns: 5rem minmax(0,1fr) 3rem; align-items: center; gap: 8px; }
+.risk-bars progress { width: 100%; height: 10px; accent-color: var(--accent); }
+.risk-bars strong { text-align: right; }
+.history-controls { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; margin-block: 12px; }
+.history-controls label { display: grid; gap: 4px; font-size: .9rem; }
+.history-controls input, .history-controls select {
+  min-height: 40px; border: 1px solid var(--line); border-radius: 7px;
+  padding: 6px 10px; color: var(--text); background: var(--bg);
+}
+.scan-reference { overflow-wrap: anywhere; color: var(--muted); }
+@media (max-width: 720px) {
+  .dashboard-grid { grid-template-columns: 1fr; }
+  .history-list li { flex-wrap: wrap; }
+}
