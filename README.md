@@ -78,3 +78,11 @@ extracted text for scoring. Upload results are excluded from saved history.
 After a single scan, use **Download PDF report** to export its scan date
 (UTC), risk score, matched indicators, score explanation, and mitigations.
 The PDF is created in the browser and excludes the original prompt.
+
+The scanner checks for common sensitive values in the browser before sending
+text to Render. Single scans require editing or redacting flagged values.
+Batch and document scans offer opt-in redaction and otherwise stop when
+values are found. These checks use pattern matching and can miss unfamiliar
+secrets or flag ordinary text. The policy selector recommends Allow, Review,
+or Block from the selected thresholds for a single scan. It does not enforce
+policy in downstream applications.

@@ -184,3 +184,14 @@ h2 { font-size: clamp(29px, 3.4vw, 43px); font-weight: 720; letter-spacing: -.04
 @media (max-width: 460px) {
   .evaluation-grid { grid-template-columns: 1fr; }
 }
+
+.scan-privacy, .scan-policy {
+  display: grid; gap: 8px; justify-items: start;
+  padding: 12px; margin-block: 10px; border: 1px solid var(--line); border-radius: 7px;
+}
+.scan-policy select {
+  min-height: 40px; border: 1px solid var(--line); border-radius: 7px;
+  padding: 6px 10px; color: var(--text); background: var(--bg);
+}
+.upload-redaction { display: flex; align-items: flex-start; gap: 8px; }
+.upload-redaction input { margin-top: 5px; accent-color: var(--accent); }

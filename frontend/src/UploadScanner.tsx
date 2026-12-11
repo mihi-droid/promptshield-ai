@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Download, FileText, ListChecks } from 'lucide-react'
 import Papa from 'papaparse'
 import { maxUnits, readUpload, type ScanUnit, type UploadMode } from './uploadFormats'
+import { inspectPrompt } from './promptPrivacy'
 import type { ScanResult } from './scanResult'
 
 type Outcome = { unit: ScanUnit; result: ScanResult } | { unit: ScanUnit; error: string }
@@ -27,6 +28,8 @@ export function UploadScanner({ mode, apiBaseUrl, timeout, accessToken }: {
 }) {
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
+  const [redact, setRedact] = useState(false)
+  const [redactedCount, setRedactedCount] = useState(0)
   const [progress, setProgress] = useState('')
   const [outcomes, setOutcomes] = useState<Outcome[]>([])
   const [error, setError] = useState('')
@@ -46,6 +49,7 @@ export function UploadScanner({ mode, apiBaseUrl, timeout, accessToken }: {
     setBusy(true)
     setError('')
     setOutcomes([])
+    setRedactedCount(0)
     setBlankPages([])
     setProgress('Reading file…')
 
@@ -54,9 +58,17 @@ export function UploadScanner({ mode, apiBaseUrl, timeout, accessToken }: {
       const { units, blankPages } = await readUpload(file, mode, extraction)
       extraction.throwIfAborted()
       setBlankPages(blankPages)
+      const checked = units.map(unit => ({ unit, privacy: inspectPrompt(unit.text) }))
+      const sensitiveCount = checked.reduce((sum, row) => sum + row.privacy.count, 0)
+      if (sensitiveCount && !redact) {
+        setError(`Found ${sensitiveCount} potential sensitive values. Select redaction or edit the file before scanning.`)
+        return
+      }
+      setRedactedCount(sensitiveCount)
+      const safeUnits = checked.map(({ unit, privacy }) => ({ ...unit, text: privacy.redacted }))
       const results: Outcome[] = []
       let stopReason = ''
-      for (const [index, unit] of units.entries()) {
+      for (const [index, unit] of safeUnits.entries()) {
         if (controller.signal.aborted) break
         setProgress(`Scanning ${index + 1} of ${units.length}…`)
         if (stopReason) {
@@ -126,10 +138,16 @@ export function UploadScanner({ mode, apiBaseUrl, timeout, accessToken }: {
             setFile(event.target.files?.[0] ?? null)
             setError('')
             setOutcomes([])
+            setRedactedCount(0)
             setBlankPages([])
           }} />
         <p>{batch ? `256 KiB max · ${maxUnits} prompts · 8,000 characters per prompt`
           : `2 MiB max · 12 PDF pages · ${maxUnits} passages`}</p>
+        <label className="upload-redaction">
+          <input type="checkbox" checked={redact} disabled={busy} onChange={event => setRedact(event.target.checked)} />
+          Redact detected sensitive values before scanning
+        </label>
+        {redactedCount > 0 && <p role="status">Redacted {redactedCount} potential sensitive values in the extracted text.</p>}
         <p>Extracted text is sent to Render for analysis. These uploads are excluded from saved history.</p>
         <div className="scan-actions">
           <button className="button primary" disabled={!file || busy}>{batch ? 'Scan batch' : 'Scan document'}</button>

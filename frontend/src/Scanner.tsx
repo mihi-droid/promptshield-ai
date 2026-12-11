@@ -1,7 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { ScanLine } from 'lucide-react'
 import { supabase } from './supabase'
 
+import { inspectPrompt } from './promptPrivacy'
+import { ScanPolicy } from './ScanPolicy'
 import { ReportDownload } from './ReportDownload'
 import { ScanFeedback } from './ScanFeedback'
 import type { ScanResult } from './scanResult'
@@ -10,6 +12,7 @@ export function Scanner({ apiBaseUrl, timeout, userId, accessToken, onSave }: {
   apiBaseUrl: string; timeout: number; userId?: string; accessToken?: string; onSave: () => void
 }) {
   const [prompt, setPrompt] = useState('')
+  const privacy = useMemo(() => inspectPrompt(prompt), [prompt])
   const [completed, setCompleted] = useState<{ scan: ScanResult; scannedAt: Date } | null>(null)
   const result = completed?.scan
   const [error, setError] = useState('')
@@ -84,7 +87,7 @@ export function Scanner({ apiBaseUrl, timeout, userId, accessToken, onSave }: {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (activeScan.current || saving || !prompt.trim()) return
+    if (activeScan.current || saving || !prompt.trim() || privacy.count) return
     const controller = new AbortController()
     activeScan.current = controller
     setBusy(true)
@@ -132,8 +135,15 @@ export function Scanner({ apiBaseUrl, timeout, userId, accessToken, onSave }: {
           <textarea id="prompt" required maxLength={8000} rows={7} value={prompt}
             onChange={event => editPrompt(event.target.value)}
             placeholder="Paste a prompt to analyze…" />
+          {privacy.count > 0 && <div className="scan-privacy">
+            <p role="status"><strong>Review before sending.</strong> This prompt contains {privacy.count} potential sensitive
+              {privacy.count === 1 ? ' value' : ' values'} ({privacy.labels.join(', ').toLowerCase()}).</p>
+            <button type="button" className="button secondary" onClick={() => editPrompt(privacy.redacted)}>
+              Redact detected values
+            </button>
+          </div>}
           <div className="scan-actions">
-            <button className="button primary" disabled={busy || saving || !prompt.trim()}>Analyze prompt</button>
+            <button className="button primary" disabled={busy || saving || !prompt.trim() || privacy.count > 0}>Analyze prompt</button>
             <button className="button secondary" type="button" disabled={!prompt}
               onClick={() => editPrompt('')}>Clear</button>
             {busy && <button className="button secondary" type="button" onClick={cancelScan}>Cancel scan</button>}
@@ -150,6 +160,7 @@ export function Scanner({ apiBaseUrl, timeout, userId, accessToken, onSave }: {
             {result.detected_patterns.length > 0 && <ul>{result.detected_patterns.map(item =>
               <li key={item.id}><strong>{item.category}.</strong> {item.explanation}</li>
             )}</ul>}
+            <ScanPolicy score={result.risk_score} />
             <ReportDownload key={result.scan_id} scan={result} scannedAt={completed.scannedAt} />
             {userId && <div className="scan-save">
               <button type="button" className="button secondary" disabled={saving || saveMessage === 'Saved to your history.'}
