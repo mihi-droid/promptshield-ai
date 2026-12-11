@@ -74,3 +74,7 @@ frontend hosting, account configuration, and private scan history.
 
 Files are parsed in the browser. The existing Render endpoint receives the
 extracted text for scoring. Upload results are excluded from saved history.
+
+After a single scan, use **Download PDF report** to export its scan date
+(UTC), risk score, matched indicators, score explanation, and mitigations.
+The PDF is created in the browser and excludes the original prompt.

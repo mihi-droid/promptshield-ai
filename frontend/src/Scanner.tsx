@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { ScanLine } from 'lucide-react'
 import { supabase } from './supabase'
 
+import { ReportDownload } from './ReportDownload'
 import { ScanFeedback } from './ScanFeedback'
 import type { ScanResult } from './scanResult'
 
@@ -9,7 +10,8 @@ export function Scanner({ apiBaseUrl, timeout, userId, accessToken, onSave }: {
   apiBaseUrl: string; timeout: number; userId?: string; accessToken?: string; onSave: () => void
 }) {
   const [prompt, setPrompt] = useState('')
-  const [result, setResult] = useState<ScanResult | null>(null)
+  const [completed, setCompleted] = useState<{ scan: ScanResult; scannedAt: Date } | null>(null)
+  const result = completed?.scan
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -33,7 +35,7 @@ export function Scanner({ apiBaseUrl, timeout, userId, accessToken, onSave }: {
     activeSave.current?.abort()
     activeSave.current = null
     setPrompt('')
-    setResult(null)
+    setCompleted(null)
     setError('')
     setSaveMessage('')
     setBusy(false)
@@ -49,7 +51,7 @@ export function Scanner({ apiBaseUrl, timeout, userId, accessToken, onSave }: {
   function editPrompt(value: string) {
     cancelScan()
     setPrompt(value)
-    setResult(null)
+    setCompleted(null)
     setError('')
     setSaveMessage('')
   }
@@ -86,7 +88,7 @@ export function Scanner({ apiBaseUrl, timeout, userId, accessToken, onSave }: {
     const controller = new AbortController()
     activeScan.current = controller
     setBusy(true)
-    setResult(null)
+    setCompleted(null)
     setSaveMessage('')
     setError('')
     try {
@@ -107,7 +109,7 @@ export function Scanner({ apiBaseUrl, timeout, userId, accessToken, onSave }: {
         setError('The scanner is temporarily unavailable. Try again shortly.')
       } else {
         const scan: ScanResult = await response.json()
-        if (activeScan.current === controller) setResult(scan)
+        if (activeScan.current === controller) setCompleted({ scan, scannedAt: new Date() })
       }
     } catch {
       if (activeScan.current === controller) setError('The scanner did not respond. Try again shortly.')
@@ -142,12 +144,13 @@ export function Scanner({ apiBaseUrl, timeout, userId, accessToken, onSave }: {
         </form>
         <div className="card scan-result" aria-live="polite">
           <h3>Scan result</h3>
-          {result ? <>
+          {completed && result ? <>
             <p className="scan-risk"><strong>{result.risk_score} / 100</strong> · {result.risk_level.toLowerCase()} risk</p>
             <p>{result.is_suspicious ? 'Suspicious indicators found. Review the context before acting.' : 'No rule-based indicators found. A low score does not establish safety.'}</p>
             {result.detected_patterns.length > 0 && <ul>{result.detected_patterns.map(item =>
               <li key={item.id}><strong>{item.category}.</strong> {item.explanation}</li>
             )}</ul>}
+            <ReportDownload key={result.scan_id} scan={result} scannedAt={completed.scannedAt} />
             {userId && <div className="scan-save">
               <button type="button" className="button secondary" disabled={saving || saveMessage === 'Saved to your history.'}
                 onClick={() => void save()}>{saving ? 'Saving…' : 'Save to history'}</button>
