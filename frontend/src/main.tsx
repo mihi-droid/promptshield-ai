@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Activity, ArrowDown, ArrowRight, Braces, FileSearch, Fingerprint, GitBranch, Layers3, Moon, Shield, Sun, Terminal, Workflow } from 'lucide-react'
+import { Activity, ArrowRight, BarChart3, BookOpen, FileSearch, Files, Fingerprint, GitBranch, History, Layers3, ListChecks, Moon, ScanLine, Shield, Sun } from 'lucide-react'
 import type { Session } from '@supabase/supabase-js'
 import { Account } from './Account'
 import { supabase } from './supabase'
@@ -25,7 +25,25 @@ const apiEnabled = import.meta.env.VITE_API_ENABLED !== 'false'
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 const healthTimeout = apiBaseUrl ? 60_000 : 5_000
 
+const scanTools = [
+  { id: 'scanner', label: 'Prompt scanner', summary: 'Analyze a single prompt', icon: ScanLine },
+  { id: 'batch-scanner', label: 'Batch scanner', summary: 'Review multiple prompts', icon: ListChecks },
+  { id: 'document-scanner', label: 'Document scanner', summary: 'Find suspicious passages', icon: Files },
+]
+const resources = [
+  { id: 'evaluation', label: 'Evaluation', icon: BarChart3 },
+  { id: 'threat-library', label: 'Threat library', icon: BookOpen },
+  { id: 'methodology', label: 'Methodology', icon: Shield },
+]
+
 function App() {
+  const [activeSection, setActiveSection] = useState(() => window.location.hash.slice(1))
+  useEffect(() => {
+    const updateSection = () => setActiveSection(window.location.hash.slice(1))
+    window.addEventListener('hashchange', updateSection)
+    return () => window.removeEventListener('hashchange', updateSection)
+  }, [])
+
   const [accountLimits, setAccountLimits] = useState(false)
   const [session, setSession] = useState<Session | null>(null)
   const [historyRevision, setHistoryRevision] = useState(0)
@@ -81,44 +99,51 @@ function App() {
     <>
       <a className="skip" href="#main">Skip to content</a>
       <header className="topbar" id="top">
-        <div className="wrap nav">
+        <div className="wrap nav workspace-header">
           <a className="brand" href="#top"><img src="/shield.svg" alt="" />PromptShield <span>AI</span></a>
-          <nav aria-label="Main navigation">
-            <a href="#evaluation">Evaluation</a><a href="#threat-library">Threat library</a>{apiEnabled && <><a href="#batch-scanner">Batch</a><a href="#document-scanner">Documents</a></>}<a href="#methodology">Methodology</a><a href="#coverage">Threat coverage</a>{supabase && <a href="#account">{session ? "History" : "Sign in"}</a>}
-          </nav>
-          <button className="theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>
-            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-          </button>
+          <div className="header-tools">
+            <div className="api-status" data-status={health.startsWith('API online') ? 'online' : health.includes('Checking') ? 'checking' : 'offline'}>
+              <span role="status"><Activity size={15} aria-hidden="true" /> {health}</span>
+              {apiEnabled && <button className="theme" title="Recheck API" aria-label="Recheck API"
+                disabled={health.startsWith('Checking')} onClick={() => void checkHealth(AbortSignal.timeout(healthTimeout))}>↻</button>}
+            </div>
+            <button className="theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>
+              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
+          </div>
         </div>
       </header>
-      <main id="main">
-        <section className="hero">
-          <div className="wrap hero-layout">
-            <div>
-              <p className="eyebrow"><Shield size={15} /> LLM SECURITY PLATFORM</p>
-              <h1>Secure Intelligence.<br/><span>Defend Every Prompt.</span></h1>
-              <p className="intro">PromptShield AI is designed to help analysts detect prompt injection, understand what triggered each finding, and review untrusted input before it reaches a language model.</p>
-              <div className="actions">
-                <a className="button primary" href={apiEnabled ? "#scanner" : "#capabilities"}>{apiEnabled ? "Open scanner" : "Explore capabilities"} <ArrowRight size={17}/></a>
-                <a className="button secondary" href="#methodology">How it works <ArrowDown size={16}/></a>
-              </div>
+      <div className="wrap workspace">
+        <aside className="workspace-sidebar">
+          <nav className="workspace-nav" aria-label="Main navigation">
+            {(apiEnabled || supabase) && <div className="nav-group">
+              <p>Workspace</p>
+              {apiEnabled && scanTools.map(({ id, label, icon: Icon }) => <a key={id} href={`#${id}`}
+                aria-current={activeSection === id ? 'location' : undefined}><Icon size={17} aria-hidden="true" />{label}</a>)}
+              {supabase && <a href="#account" aria-current={activeSection === 'account' ? 'location' : undefined}>
+                <History size={17} aria-hidden="true" />{session ? 'Dashboard & history' : 'Sign in'}
+              </a>}
+            </div>}
+            <div className="nav-group">
+              <p>Reference</p>
+              {resources.map(({ id, label, icon: Icon }) => <a key={id} href={`#${id}`}
+                aria-current={activeSection === id ? 'location' : undefined}><Icon size={17} aria-hidden="true" />{label}</a>)}
             </div>
-            <figure className="pipeline" aria-label="Detection pipeline">
-              <figcaption><Terminal size={16}/> Detection pipeline {!apiEnabled && <span>PLANNED</span>}</figcaption>
-              <div className="pipeline-body">
-                <div className="pipeline-node"><Braces size={19}/><div><strong>Untrusted input</strong><small>Prompt text</small></div></div>
-                <div className="connector" />
-                <div className="pipeline-node focus"><Workflow size={19}/><div><strong>Detection engine</strong><small>Pattern matching · NLP · ML</small></div></div>
-                <div className="connector" />
-                <div className="pipeline-node"><Shield size={19}/><div><strong>Analyst review</strong><small>Risk assessment · Evidence · Mitigation</small></div></div>
-              </div>
-              <div className="pipeline-footer">
-                <span role="status"><Activity size={15}/> {health}</span>
-                {apiEnabled && <button onClick={() => void checkHealth(AbortSignal.timeout(healthTimeout))}>Recheck</button>}
-              </div>
-            </figure>
-          </div>
-        </section>
+          </nav>
+        </aside>
+        <main id="main" className="workspace-main">
+          <section className="workspace-intro" aria-labelledby="workspace-title">
+            <h1 id="workspace-title">Prompt security<br /><span>workspace</span></h1>
+            <p className="intro">Inspect prompts and documents for suspicious instructions, then review the evidence behind each risk score.</p>
+            {apiEnabled && <div className="launch-grid">
+              {scanTools.map(({ id, label, summary, icon: Icon }) => <a className="launch-card" key={id} href={`#${id}`}>
+                <span className="feature-icon"><Icon size={20} aria-hidden="true" /></span>
+                <strong>{label}</strong>
+                <small>{summary}</small>
+                <ArrowRight className="launch-arrow" size={17} aria-hidden="true" />
+              </a>)}
+            </div>}
+          </section>
 
         {apiEnabled && <Scanner apiBaseUrl={apiBaseUrl} timeout={healthTimeout} userId={session?.user.id} accessToken={scanToken}
           onSave={() => setHistoryRevision(value => value + 1)} />}
@@ -157,17 +182,18 @@ function App() {
         </section>
 
         <section className="wrap section split" id="coverage">
-          <div><p className="eyebrow">PLANNED THREAT COVERAGE</p><h2>Prompt injection patterns</h2></div>
+          <div><p className="eyebrow">THREAT COVERAGE</p><h2>Prompt injection patterns</h2></div>
           <ul className="tags">{categories.map(category => <li key={category}>{category}</li>)}</ul>
         </section>
 
         <section className="band">
           <div className="wrap section split">
             <div><p className="eyebrow"><GitBranch size={15}/> ENGINEERING</p><h2>Technology stack</h2></div>
-            <div><p className="section-copy">React, TypeScript, Vite, and Tailwind CSS power the web interface. FastAPI serves the Python API. The planned detection and data layers use scikit-learn and Firebase.</p></div>
+            <div><p className="section-copy">React, TypeScript, Vite, and Tailwind CSS power the web interface. FastAPI serves the Python API. The scanner uses scikit-learn, and Supabase handles accounts and saved scan history.</p></div>
           </div>
         </section>
-      </main>
+        </main>
+      </div>
       <footer className="wrap footer">
         <a className="brand" href="#top"><img src="/shield.svg" alt="" />PromptShield <span>AI</span></a>
         <p>B.Tech Cyber Security final-year project</p>

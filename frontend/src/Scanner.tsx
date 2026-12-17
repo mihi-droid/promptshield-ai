@@ -155,7 +155,11 @@ export function Scanner({ apiBaseUrl, timeout, userId, accessToken, onSave }: {
         <div className="card scan-result" aria-live="polite">
           <h3>Scan result</h3>
           {completed && result ? <>
-            <p className="scan-risk"><strong>{result.risk_score} / 100</strong> · {result.risk_level.toLowerCase()} risk</p>
+            <div className="risk-overview" data-risk={result.risk_level.toLowerCase()}>
+              <p className="scan-risk"><strong>{result.risk_score}<small> / 100</small></strong>
+                <span>{result.risk_level.toLowerCase()} risk</span></p>
+              <meter min={0} max={100} value={result.risk_score} aria-label="Risk score" />
+            </div>
             <p>{result.is_suspicious ? 'Suspicious indicators found. Review the context before acting.' : 'No rule-based indicators found. A low score does not establish safety.'}</p>
             {result.detected_patterns.length > 0 && <ul>{result.detected_patterns.map(item =>
               <li key={item.id}><strong>{item.category}.</strong> {item.explanation}</li>
