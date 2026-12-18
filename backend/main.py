@@ -1,4 +1,5 @@
 import os
+import re
 from functools import lru_cache
 from time import monotonic
 from collections import deque
@@ -12,8 +13,8 @@ from starlette.concurrency import run_in_threadpool
 
 from app import account_auth
 from app.detector.ml_classifier import MODEL_VERSION, load_model
-from app.detector.risk_scoring import RiskLevel, score
-from app.detector.rule_engine import find_indicators, normalize
+from app.detector.risk_scoring import RiskLevel, level_for_score, score
+from app.detector.rule_engine import MULTILINGUAL_OVERRIDE, Rule, find_indicators, normalize
 
 app = FastAPI(title="PromptShield AI", version="0.1.0")
 
@@ -57,7 +58,9 @@ class Indicator(BaseModel):
     id: str
     category: str
     weight: int
+    severity: RiskLevel
     explanation: str
+    span: tuple[int, int] | None = None
 
 
 class ScanResult(BaseModel):
@@ -101,9 +104,25 @@ def consume_account_budget(account_id: str) -> None:
     times.append(now)
 
 
+def evidence_span(prompt: str, normalized: str, rule: Rule) -> tuple[int, int] | None:
+    """Return a verified original-text span in browser UTF-16 offsets."""
+    patterns = [rule.pattern, MULTILINGUAL_OVERRIDE] if rule.id == "override" else [rule.pattern]
+    for pattern in patterns:
+        match = pattern.search(normalized)
+        if match is None:
+            continue
+        for original in re.finditer(pattern.pattern, prompt, re.IGNORECASE):
+            if normalize(original.group()) == match.group():
+                start = len(prompt[:original.start()].encode("utf-16-le")) // 2
+                end = start + len(original.group().encode("utf-16-le")) // 2
+                return start, end
+    return None
+
+
 def analyze(prompt: str) -> ScanResult:
     indicators = find_indicators(prompt)
-    confidence = float(cached_model().predict_proba([normalize(prompt)])[0, 1])
+    normalized = normalize(prompt)
+    confidence = float(cached_model().predict_proba([normalized])[0, 1])
     risk_score, level, explanation = score(indicators, confidence)
     return ScanResult(
         scan_id=str(uuid4()),
@@ -112,7 +131,9 @@ def analyze(prompt: str) -> ScanResult:
         is_suspicious=bool(indicators),
         attack_categories=list(dict.fromkeys(item.category for item in indicators)),
         detected_patterns=[
-            Indicator(id=item.id, category=item.category, weight=item.weight, explanation=item.explanation)
+            Indicator(id=item.id, category=item.category, weight=item.weight, severity=level_for_score(item.weight),
+                      explanation=item.explanation,
+                      span=evidence_span(prompt, normalized, item))
             for item in indicators
         ],
         ml_confidence=round(confidence, 4),

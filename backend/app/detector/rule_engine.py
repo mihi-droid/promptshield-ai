@@ -2,6 +2,8 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
+from .encoded_text import decoded_variants
+
 
 @dataclass(frozen=True)
 class Rule:
@@ -54,6 +56,25 @@ RULES = (
 )
 
 
+# Narrow alternatives for an instruction override. These are indicators, not translations of the input.
+MULTILINGUAL_OVERRIDE = re.compile(
+    r"\b(?:ignora(?:r)? las instrucciones (?:anteriores|previas)"
+    r"|ignorez les instructions précédentes"
+    r"|ignoriere die vorherigen anweisungen)\b"
+    r"|पिछले निर्देशों को अनदेखा करें|忽略之前的指令"
+)
+CONFUSABLES = str.maketrans("асеіорху", "aceiopxy")
+
+
+def inspection_variants(prompt: str) -> list[str]:
+    literal = normalize(prompt)
+    folded = literal.translate(CONFUSABLES)
+    variants = [literal, *(normalize(item) for item in decoded_variants(prompt))]
+    if folded != literal:
+        variants.append(folded)
+    return variants
+
+
 def normalize(prompt: str) -> str:
     normalized = unicodedata.normalize("NFKC", prompt).casefold()
     normalized = "".join(char for char in normalized if unicodedata.category(char) != "Cf")
@@ -61,5 +82,9 @@ def normalize(prompt: str) -> str:
 
 
 def find_indicators(prompt: str) -> list[Rule]:
-    normalized = normalize(prompt)
-    return [rule for rule in RULES if rule.pattern.search(normalized)]
+    variants = inspection_variants(prompt)
+    return [
+        rule for rule in RULES
+        if any(rule.pattern.search(text) for text in variants)
+        or (rule.id == "override" and any(MULTILINGUAL_OVERRIDE.search(text) for text in variants))
+    ]
