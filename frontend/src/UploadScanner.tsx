@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Download, FileText, ListChecks } from 'lucide-react'
+import { Download } from 'lucide-react'
 import Papa from 'papaparse'
+import { Evidence, EvidenceFindings } from './Evidence'
 import { maxUnits, readUpload, type ScanUnit, type UploadMode } from './uploadFormats'
 import { inspectPrompt } from './promptPrivacy'
 import type { ScanResult } from './scanResult'
 
 type Outcome = { unit: ScanUnit; result: ScanResult } | { unit: ScanUnit; error: string }
 
-function downloadCsv(outcomes: Outcome[]) {
+function downloadCsv(outcomes: Outcome[], mode: string) {
   const csv = Papa.unparse({
     fields: ['entry', 'status', 'risk_score', 'risk_level', 'indicators', 'details'],
     data: outcomes.map(item => 'result' in item
@@ -18,7 +19,7 @@ function downloadCsv(outcomes: Outcome[]) {
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
   const link = document.createElement('a')
   link.href = url
-  link.download = 'promptshield-batch-results.csv'
+  link.download = `promptshield-${mode}-results.csv`
   link.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
@@ -33,17 +34,25 @@ export function UploadScanner({ mode, apiBaseUrl, timeout, accessToken }: {
   const [progress, setProgress] = useState('')
   const [outcomes, setOutcomes] = useState<Outcome[]>([])
   const [error, setError] = useState('')
+  const [filter, setFilter] = useState('')
+  const [sort, setSort] = useState('file')
+  const [openRow, setOpenRow] = useState('')
   const [blankPages, setBlankPages] = useState<string[]>([])
   const active = useRef<AbortController | null>(null)
   const batch = mode === 'batch'
   const title = batch ? 'Batch scanner' : 'Document scanner'
-  const Icon = batch ? ListChecks : FileText
 
   useEffect(() => () => active.current?.abort(), [])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!file || active.current) return
+    if (!navigator.onLine) {
+      setError('You’re offline. Reconnect and try again.')
+      return
+    }
+    setOpenRow('')
+    setFilter('')
     const controller = new AbortController()
     active.current = controller
     setBusy(true)
@@ -124,10 +133,17 @@ export function UploadScanner({ mode, apiBaseUrl, timeout, accessToken }: {
   const scanned = outcomes.filter(item => 'result' in item).length
   const flagged = outcomes.filter(item => 'result' in item && item.result.is_suspicious).length
 
+  const visible = outcomes.map((item, index) => ({ item, index })).filter(({ item }) =>
+    !filter || ('result' in item ? item.result.risk_level === filter : filter === 'failed'))
+  if (sort !== 'file') visible.sort((a, b) => {
+    if ('error' in a.item) return 'error' in b.item ? 0 : 1
+    if ('error' in b.item) return -1
+    return (a.item.result.risk_score - b.item.result.risk_score) * (sort === 'highest' ? -1 : 1)
+  })
+
   return (
     <section className="wrap section" id={`${mode}-scanner`}>
-      <p className="eyebrow"><Icon size={16}/> {batch ? 'MULTIPLE PROMPTS' : 'DOCUMENT REVIEW'}</p>
-      <h2>{title}</h2>
+      <h1>{title}</h1>
       <p className="section-copy">{batch
         ? 'Upload a UTF-8 TXT file with one prompt per line, a CSV with a prompt column, or a JSON array of prompts.'
         : 'Scan selectable text from PDFs, plain text, and Markdown. Suspicious passages are highlighted below.'}</p>
@@ -148,7 +164,7 @@ export function UploadScanner({ mode, apiBaseUrl, timeout, accessToken }: {
           Redact detected sensitive values before scanning
         </label>
         {redactedCount > 0 && <p role="status">Redacted {redactedCount} potential sensitive values in the extracted text.</p>}
-        <p>Extracted text is sent to Render for analysis. These uploads are excluded from saved history.</p>
+        <p>Extracted text is sent to the PromptShield API for analysis. These uploads are excluded from saved history.</p>
         <div className="scan-actions">
           <button className="button primary" disabled={!file || busy}>{batch ? 'Scan batch' : 'Scan document'}</button>
           {busy && <button className="button secondary" type="button" onClick={() => active.current?.abort()}>Cancel scan</button>}
@@ -162,21 +178,45 @@ export function UploadScanner({ mode, apiBaseUrl, timeout, accessToken }: {
       {outcomes.length > 0 && <div className="card upload-results">
         <div className="scan-actions">
           <strong>{scanned} scanned · {flagged} flagged{outcomes.length > scanned ? ` · ${outcomes.length - scanned} not scanned` : ''}</strong>
-          {batch && <button className="button secondary" type="button" onClick={() => downloadCsv(outcomes)}>
+          <button className="button secondary" type="button" onClick={() => downloadCsv(outcomes, batch ? 'batch' : 'document')}>
             <Download size={16}/> Download CSV
-          </button>}
+          </button>
         </div>
-        <ul className="upload-list">{outcomes.map(item => <li key={item.unit.label}>
-          <strong>{item.unit.label}</strong>
-          {'error' in item ? <p>{item.error}</p> : <>
-            <p>{item.result.risk_score}/100 · {item.result.risk_level.toLowerCase()} risk
-              {item.result.is_suspicious ? ' · Suspicious indicators found' : ' · No rule-based indicators'}</p>
-            {!batch && item.result.is_suspicious && <blockquote><mark>{item.unit.text}</mark></blockquote>}
-            {item.result.detected_patterns.length > 0 && <ul>{item.result.detected_patterns.map(pattern =>
-              <li key={pattern.id}><strong>{pattern.category}.</strong> {pattern.explanation}</li>
-            )}</ul>}
-          </>}
-        </li>)}</ul>
+        <div className="upload-filters">
+          <label>Risk <select aria-label="Risk" value={filter} onChange={event => setFilter(event.target.value)}>
+            <option value="">All results</option>
+            {['LOW', 'MODERATE', 'HIGH', 'CRITICAL'].map(level => <option key={level}>{level}</option>)}
+            <option value="failed">Not scanned</option>
+          </select></label>
+          <label>Sort <select aria-label="Sort" value={sort} onChange={event => setSort(event.target.value)}>
+            <option value="file">File order</option><option value="highest">Highest score</option><option value="lowest">Lowest score</option>
+          </select></label>
+        </div>
+        {visible.length === 0 ? <p>No results match this filter.</p> : <div className="upload-table"><table>
+          <thead><tr><th scope="col">Entry</th><th scope="col">Risk</th><th scope="col">Score</th></tr></thead>
+          <tbody>{visible.flatMap(({ item, index }) => {
+            const id = `upload-evidence-${index}`
+            const label = item.unit.label
+            return [
+              <tr key={index}>
+                <th scope="row"><button className="evidence-link" type="button" aria-expanded={openRow === label}
+                  onClick={() => setOpenRow(openRow === label ? '' : label)}>{label}</button></th>
+                {'result' in item ? <>
+                  <td className="risk-label" data-risk={item.result.risk_level.toLowerCase()}>{item.result.risk_level}</td>
+                  <td>{item.result.risk_score}/100</td>
+                </> : <><td>Not scanned</td><td>—</td></>}
+              </tr>,
+              ...(openRow === label ? [<tr key={id}><td colSpan={3}>
+                {'error' in item ? <p>{item.error}</p> : <div className={batch ? '' : 'document-evidence'}>
+                  {!batch && <Evidence text={item.unit.text} result={item.result} id={id} showPassage />}
+                  {item.result.detected_patterns.length > 0
+                    ? <EvidenceFindings result={batch ? { ...item.result, detected_patterns: item.result.detected_patterns.map(finding => ({ ...finding, span: null })) } : item.result} id={id} />
+                    : <p>No rule-based indicators found.</p>}
+                </div>}
+              </td></tr>] : []),
+            ]
+          })}</tbody>
+        </table></div>}
       </div>}
     </section>
   )

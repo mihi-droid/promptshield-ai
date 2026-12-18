@@ -1,24 +1,17 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Activity, ArrowRight, BarChart3, BookOpen, FileSearch, Files, Fingerprint, GitBranch, History, Layers3, ListChecks, Moon, ScanLine, Shield, Sun } from 'lucide-react'
+import { Activity, BarChart3, BookOpen, Files, History, ListChecks, Moon, RefreshCw, ScanLine, Shield, Sun } from 'lucide-react'
 import type { Session } from '@supabase/supabase-js'
-import { Account } from './Account'
 import { supabase } from './supabase'
 import { Scanner } from './Scanner'
-import { DetectionReference } from './DetectionReference'
-import { UploadScanner } from './UploadScanner'
+import '@fontsource/ibm-plex-sans/latin-400.css'
+import '@fontsource/ibm-plex-sans/latin-600.css'
+import '@fontsource/jetbrains-mono/latin-400.css'
 import './style.css'
 
-const features = [
-  { icon: FileSearch, title: 'Layered detection', description: 'Combine rule matches, language features, and classifier confidence to assess suspicious instructions.' },
-  { icon: Fingerprint, title: 'Explainable risk', description: 'Trace each risk assessment back to the indicators that contributed to it and review suggested mitigations.' },
-  { icon: Layers3, title: 'Document analysis', description: 'Inspect untrusted text for embedded instructions and surface the relevant passages for analyst review.' },
-]
-
-const categories = [
-  'Instruction override', 'Indirect injection', 'Jailbreak attempts', 'System prompt extraction',
-  'Sensitive information requests', 'Context manipulation', 'Encoded instructions', 'Tool-use manipulation',
-]
+const Account = lazy(() => import('./Account').then(module => ({ default: module.Account })))
+const DetectionReference = lazy(() => import('./DetectionReference').then(module => ({ default: module.DetectionReference })))
+const UploadScanner = lazy(() => import('./UploadScanner').then(module => ({ default: module.UploadScanner })))
 
 const apiEnabled = import.meta.env.VITE_API_ENABLED !== 'false'
 
@@ -26,23 +19,56 @@ const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 const healthTimeout = apiBaseUrl ? 60_000 : 5_000
 
 const scanTools = [
-  { id: 'scanner', label: 'Prompt scanner', summary: 'Analyze a single prompt', icon: ScanLine },
-  { id: 'batch-scanner', label: 'Batch scanner', summary: 'Review multiple prompts', icon: ListChecks },
-  { id: 'document-scanner', label: 'Document scanner', summary: 'Find suspicious passages', icon: Files },
+  { path: '/scan', label: 'Prompt scanner', icon: ScanLine },
+  { path: '/batch', label: 'Batch scanner', icon: ListChecks },
+  { path: '/documents', label: 'Document scanner', icon: Files },
 ]
 const resources = [
-  { id: 'evaluation', label: 'Evaluation', icon: BarChart3 },
-  { id: 'threat-library', label: 'Threat library', icon: BookOpen },
-  { id: 'methodology', label: 'Methodology', icon: Shield },
+  { path: '/evaluation', label: 'Evaluation', icon: BarChart3 },
+  { path: '/threats', label: 'Threat library', icon: BookOpen },
+  { path: '/methodology', label: 'Methodology', icon: Shield },
 ]
 
+const legacyRoutes: Record<string, string> = {
+  '#scanner': '/scan', '#batch-scanner': '/batch', '#document-scanner': '/documents',
+  '#account': '/history', '#evaluation': '/evaluation', '#threat-library': '/threats',
+  '#methodology': '/methodology', '#coverage': '/methodology', '#capabilities': '/methodology',
+}
+const routes = new Set([...scanTools, ...resources].map(item => item.path).concat('/history'))
+const readRoute = () => legacyRoutes[location.hash] ??
+  (routes.has(location.pathname) ? location.pathname : apiEnabled ? '/scan' : '/evaluation')
+
 function App() {
-  const [activeSection, setActiveSection] = useState(() => window.location.hash.slice(1))
+  const [route, setRoute] = useState(readRoute)
   useEffect(() => {
-    const updateSection = () => setActiveSection(window.location.hash.slice(1))
-    window.addEventListener('hashchange', updateSection)
-    return () => window.removeEventListener('hashchange', updateSection)
+    function updateRoute() {
+      const path = readRoute()
+      if (legacyRoutes[location.hash]) history.replaceState(null, '', path + location.search)
+      setRoute(path)
+    }
+    updateRoute()
+    window.addEventListener('popstate', updateRoute)
+    window.addEventListener('hashchange', updateRoute)
+    return () => {
+      window.removeEventListener('popstate', updateRoute)
+      window.removeEventListener('hashchange', updateRoute)
+    }
   }, [])
+  useEffect(() => {
+    document.title = ([...scanTools, ...resources].find(item => item.path === route)?.label ?? 'Dashboard & history') + ' | PromptShield AI'
+  }, [route])
+
+  function follow(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+    event.preventDefault()
+    const path = event.currentTarget.pathname
+    if (location.pathname !== path) history.pushState(null, '', path)
+    setRoute(path)
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: 'instant' })
+      document.getElementById('main')?.focus({ preventScroll: true })
+    })
+  }
 
   const [accountLimits, setAccountLimits] = useState(false)
   const [session, setSession] = useState<Session | null>(null)
@@ -100,12 +126,12 @@ function App() {
       <a className="skip" href="#main">Skip to content</a>
       <header className="topbar" id="top">
         <div className="wrap nav workspace-header">
-          <a className="brand" href="#top"><img src="/shield.svg" alt="" />PromptShield <span>AI</span></a>
+          <a className="brand" href={apiEnabled ? "/scan" : "/evaluation"} onClick={follow}><Shield size={23} aria-hidden="true" />PromptShield AI</a>
           <div className="header-tools">
             <div className="api-status" data-status={health.startsWith('API online') ? 'online' : health.includes('Checking') ? 'checking' : 'offline'}>
               <span role="status"><Activity size={15} aria-hidden="true" /> {health}</span>
               {apiEnabled && <button className="theme" title="Recheck API" aria-label="Recheck API"
-                disabled={health.startsWith('Checking')} onClick={() => void checkHealth(AbortSignal.timeout(healthTimeout))}>↻</button>}
+                disabled={health.startsWith('Checking')} onClick={() => void checkHealth(AbortSignal.timeout(healthTimeout))}><RefreshCw size={15} aria-hidden="true" /></button>}
             </div>
             <button className="theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>
               {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
@@ -118,59 +144,37 @@ function App() {
           <nav className="workspace-nav" aria-label="Main navigation">
             {(apiEnabled || supabase) && <div className="nav-group">
               <p>Workspace</p>
-              {apiEnabled && scanTools.map(({ id, label, icon: Icon }) => <a key={id} href={`#${id}`}
-                aria-current={activeSection === id ? 'location' : undefined}><Icon size={17} aria-hidden="true" />{label}</a>)}
-              {supabase && <a href="#account" aria-current={activeSection === 'account' ? 'location' : undefined}>
+              {apiEnabled && scanTools.map(({ path, label, icon: Icon }) => <a key={path} href={path} onClick={follow}
+                aria-current={route === path ? 'page' : undefined}><Icon size={17} aria-hidden="true" />{label}</a>)}
+              {supabase && <a href="/history" onClick={follow} aria-current={route === '/history' ? 'page' : undefined}>
                 <History size={17} aria-hidden="true" />{session ? 'Dashboard & history' : 'Sign in'}
               </a>}
             </div>}
             <div className="nav-group">
               <p>Reference</p>
-              {resources.map(({ id, label, icon: Icon }) => <a key={id} href={`#${id}`}
-                aria-current={activeSection === id ? 'location' : undefined}><Icon size={17} aria-hidden="true" />{label}</a>)}
+              {resources.map(({ path, label, icon: Icon }) => <a key={path} href={path} onClick={follow}
+                aria-current={route === path ? 'page' : undefined}><Icon size={17} aria-hidden="true" />{label}</a>)}
             </div>
           </nav>
         </aside>
-        <main id="main" className="workspace-main">
-          <section className="workspace-intro" aria-labelledby="workspace-title">
-            <h1 id="workspace-title">Prompt security<br /><span>workspace</span></h1>
-            <p className="intro">Inspect prompts and documents for suspicious instructions, then review the evidence behind each risk score.</p>
-            {apiEnabled && <div className="launch-grid">
-              {scanTools.map(({ id, label, summary, icon: Icon }) => <a className="launch-card" key={id} href={`#${id}`}>
-                <span className="feature-icon"><Icon size={20} aria-hidden="true" /></span>
-                <strong>{label}</strong>
-                <small>{summary}</small>
-                <ArrowRight className="launch-arrow" size={17} aria-hidden="true" />
-              </a>)}
-            </div>}
-          </section>
-
-        {apiEnabled && <Scanner apiBaseUrl={apiBaseUrl} timeout={healthTimeout} userId={session?.user.id} accessToken={scanToken}
-          onSave={() => setHistoryRevision(value => value + 1)} />}
-        {apiEnabled && <>
-          <UploadScanner mode="batch" apiBaseUrl={apiBaseUrl} timeout={healthTimeout} accessToken={scanToken} />
-          <UploadScanner mode="document" apiBaseUrl={apiBaseUrl} timeout={healthTimeout} accessToken={scanToken} />
-        </>}
-        {supabase && <Account key={session?.user.id ?? "guest"} session={session} revision={historyRevision} />}
-
-        <DetectionReference />
-
-        <section className="wrap section" id="capabilities">
-          <p className="eyebrow">CAPABILITIES</p>
-          <h2>From input to evidence</h2>
-          <div className="cards">
-            {features.map(({ icon: Icon, title, description }) => <article className="card" key={title}>
-              <span className="feature-icon"><Icon size={21}/></span>
-              <h3>{title}</h3><p>{description}</p>
-            </article>)}
-          </div>
-        </section>
-
+        <main id="main" className="workspace-main" tabIndex={-1}>
+          {apiEnabled && <div className="route-content" hidden={route !== '/scan'}>
+            <Scanner apiBaseUrl={apiBaseUrl} timeout={healthTimeout} userId={session?.user.id} accessToken={scanToken}
+              onSave={() => setHistoryRevision(value => value + 1)} />
+          </div>}
+          <Suspense fallback={<p className="section" role="status">Loading workspace…</p>}>
+          {apiEnabled && route === '/batch' && <UploadScanner key="batch" mode="batch" apiBaseUrl={apiBaseUrl} timeout={healthTimeout} accessToken={scanToken} />}
+          {apiEnabled && route === '/documents' && <UploadScanner key="document" mode="document" apiBaseUrl={apiBaseUrl} timeout={healthTimeout} accessToken={scanToken} />}
+          {route === '/history' && (supabase
+            ? <Account key={session?.user.id ?? 'guest'} session={session} revision={historyRevision} />
+            : <section className="section"><h1>Dashboard & history</h1><p>Scan history is unavailable in this environment.</p></section>)}
+          {(route === '/evaluation' || route === '/threats') && <DetectionReference view={route} />}
+          </Suspense>
+          {route === '/methodology' && (
         <section className="band" id="methodology">
           <div className="wrap section split">
             <div>
-              <p className="eyebrow">SECURITY METHODOLOGY</p>
-              <h2>Keep instructions and data separate</h2>
+              <h1>Methodology</h1>
               <p className="section-copy">The scanner treats prompt text as untrusted data. Suspicious indicators support analyst review. Incident confirmation requires additional evidence.</p>
             </div>
             <ol className="steps">
@@ -181,21 +185,11 @@ function App() {
           </div>
         </section>
 
-        <section className="wrap section split" id="coverage">
-          <div><p className="eyebrow">THREAT COVERAGE</p><h2>Prompt injection patterns</h2></div>
-          <ul className="tags">{categories.map(category => <li key={category}>{category}</li>)}</ul>
-        </section>
-
-        <section className="band">
-          <div className="wrap section split">
-            <div><p className="eyebrow"><GitBranch size={15}/> ENGINEERING</p><h2>Technology stack</h2></div>
-            <div><p className="section-copy">React, TypeScript, Vite, and Tailwind CSS power the web interface. FastAPI serves the Python API. The scanner uses scikit-learn, and Supabase handles accounts and saved scan history.</p></div>
-          </div>
-        </section>
+          )}
         </main>
       </div>
       <footer className="wrap footer">
-        <a className="brand" href="#top"><img src="/shield.svg" alt="" />PromptShield <span>AI</span></a>
+        <a className="brand" href={apiEnabled ? "/scan" : "/evaluation"} onClick={follow}><Shield size={23} aria-hidden="true" />PromptShield AI</a>
         <p>B.Tech Cyber Security final-year project</p>
       </footer>
     </>

@@ -51,7 +51,7 @@ export function Account({ session, revision }: { session: Session | null; revisi
         })
         if (error) {
           setMessage(error.code === 'email_address_not_authorized'
-            ? 'This project can send confirmation emails only to its Supabase team members.'
+            ? 'This project can send confirmation emails only to project team members.'
             : 'Could not create the account. Check your details and try again.')
         } else if (!data.session) {
           setConfirmationEmail(email)
@@ -83,7 +83,7 @@ export function Account({ session, revision }: { session: Session | null; revisi
         options: { emailRedirectTo: window.location.origin },
       })
       if (error?.code === 'email_address_not_authorized') {
-        setMessage('This project can send confirmation emails only to its Supabase team members.')
+        setMessage('This project can send confirmation emails only to project team members.')
       } else if (error?.status === 429) {
         setMessage('Please wait before requesting another confirmation email.')
       } else {
@@ -103,8 +103,7 @@ export function Account({ session, revision }: { session: Session | null; revisi
 
   return (
     <section className="wrap section" id="account">
-      <p className="eyebrow">ACCOUNT</p>
-      <h2>{session ? 'Private scan history' : 'Sign in for scan history'}</h2>
+      <h1>{session ? 'Private scan history' : 'Sign in for scan history'}</h1>
       {session ? <>
       <div className="card account-card">
         <div className="scan-actions">
