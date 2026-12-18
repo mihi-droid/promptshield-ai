@@ -1,8 +1,12 @@
 # PromptShield AI
 
-**Secure Intelligence. Defend Every Prompt.**
+PromptShield AI is a B.Tech Cyber Security project for reviewing suspicious instructions in LLM prompts and untrusted documents. The evidence console links matched indicators to verified input spans and shows the score calculation, advisory policy decision, and mitigations.
 
-PromptShield AI is a B.Tech Cyber Security project for identifying and explaining suspicious instructions in LLM prompts and untrusted documents. Milestone 1 delivers a responsive project website and a live FastAPI health check. The site marks detection features as planned.
+[Live site](https://promptshield-ai.pages.dev) · [Architecture](docs/ARCHITECTURE.md) · [Evaluation](docs/EVALUATION.md) · [Known limitations](docs/KNOWN_LIMITATIONS.md)
+
+![PromptShield scanner in the paper theme](docs/console-screenshots/1440-light.png)
+
+[Watch a short scanner demo](docs/console-screenshots/scanner-demo.gif) · [See the audit and before screenshots](AUDIT.md)
 
 ## Run locally
 
@@ -25,25 +29,22 @@ npm ci
 npm run dev -- --port 3000 --strictPort
 ```
 
-Open http://localhost:3000. The detection pipeline panel calls the real API through the Vite proxy. Use **Recheck** to refresh status. The API documentation is at http://127.0.0.1:8009/docs.
+Open http://localhost:3000. The app calls the local API through the Vite proxy. Use **Recheck** to refresh status. The API documentation is at http://127.0.0.1:8009/docs.
 
 ## Verify
 
 - In `backend`, run `.venv/bin/python -m pytest -q` or use the Windows virtual environment interpreter.
-- In `frontend`, run `npm run build` for the TypeScript check and production bundle.
+- In `frontend`, run `npm test`, `node --test tests/*.test.mjs`, and `npm run build`.
 - Request `http://localhost:3000/health` to verify that the local frontend routes to FastAPI.
 
 See [architecture](docs/ARCHITECTURE.md), [API](docs/API.md), and [deployment](docs/DEPLOYMENT.md).
 
-## Milestones
+## Workspaces
 
-1. Foundation with landing page, liveness API, and initial deployment configuration.
-2. Authorized Firebase Hosting and Cloud Run deployment and public smoke testing.
-3. Defensive detection engine and reproducible evaluation.
-4. Firebase Authentication, Firestore persistence, and ownership checks.
-5. Scanner modules, reports, threat intelligence, and administration.
-6. Security hardening and integration tests.
-7. Final deployment and verification.
+- **Prompt scanner** for individual prompts, linked findings, local output review, and PDF reports.
+- **Batch and document scanners** for bounded uploads, risk filters, and CSV export.
+- **Dashboard & history** for signed-in review of saved scans.
+- **Evaluation, Threat library, and Methodology** for measured results and detection context.
 
 ## Prompt scanner
 

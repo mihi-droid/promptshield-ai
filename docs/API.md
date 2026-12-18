@@ -1,4 +1,4 @@
-# Milestone 1 API
+# PromptShield API
 
 `GET /health` is public and returns HTTP 200 with a small liveness response.
 
@@ -6,18 +6,21 @@
 {"status":"ok","service":"promptshield-api","version":"0.1.0"}
 ```
 
-This endpoint confirms the API process is serving requests. FastAPI also exposes OpenAPI through `/openapi.json` and Swagger UI through `/docs` on the backend origin. Future scan and administration endpoints require verified identity and server-side authorization.
+This endpoint confirms the API process is serving requests. FastAPI also exposes OpenAPI through `/openapi.json` and Swagger UI through `/docs` on the backend origin.
 
 ## Prompt scanning
 
 `POST /api/v1/scan` accepts JSON with one field, `prompt`, containing 1–8,000
 characters. Results include a risk level and score, rule indicators, score
-components, and mitigation guidance. A scan identifier identifies the response
-for the caller. This release does not persist it or the supplied text.
+components, and mitigation guidance. Each rule indicator includes a detector ID,
+category, weight, severity, and explanation. A verified original-text match also
+includes a half-open `span` in UTF-16 code units for browser clients. A
+normalization-only or decoded finding can have a null span. FastAPI does not
+persist prompt text or scan results.
 
 The public endpoint enforces a 60-request rolling minute limit per API process
-and bounds raw requests before JSON decoding. Authentication and per-user
-storage are later milestones. Results are advisory and require analyst context.
+and bounds raw requests before JSON decoding. Results are advisory and require
+analyst context. See the [evaluation report](EVALUATION.md) for measured coverage.
 The TF-IDF classifier is trained on short synthetic descriptions. Its held-out
 evaluation is available in `backend/datasets/evaluation.json`; run
 `python -m training.evaluate` inside `backend/` to regenerate it and serialize
